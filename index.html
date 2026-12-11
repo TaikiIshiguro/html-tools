@@ -9,23 +9,26 @@
   <style>
     /* =========================================================
        基本設定
-       デジタル庁デザインシステムを参考に、可読性、十分な余白、
-       明確なフォーカス表示、レスポンシブ対応を重視しています。
+       デジタル庁デザインシステム（DADS）のデザイントークンに準拠し、
+       可読性、十分な余白、明確なフォーカス表示、レスポンシブ対応を重視しています。
+       https://design.digital.go.jp/dads/
        ========================================================= */
     :root {
       --color-primary: #0017c1;
       --color-primary-hover: #00118f;
-      --color-primary-active: #000b6b;
-      --color-text: #1a1a1c;
-      --color-text-secondary: #626264;
+      --color-primary-active: #000060;
+      --color-text: #333333;
+      --color-text-secondary: #4d4d4d;
       --color-background: #ffffff;
-      --color-surface: #f7f7f8;
-      --color-border: #d8d8db;
-      --color-focus: #ffd43b;
+      --color-surface: #f2f2f2;
+      --color-border: #cccccc;
+      --color-focus: #ffd43d;
+      --color-black: #000000;
+      --font-family-sans: "Noto Sans JP", sans-serif;
       --content-width: 1200px;
-      --radius: 8px;
-      --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-      --shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.14);
+      --radius: 12px;
+      --shadow: 0 2px 8px 1px rgba(0, 0, 0, 0.1), 0 1px 5px 0 rgba(0, 0, 0, 0.3); /* DADS elevation-1 */
+      --shadow-hover: 0 2px 12px 2px rgba(0, 0, 0, 0.1), 0 1px 6px 0 rgba(0, 0, 0, 0.3); /* DADS elevation-2 */
     }
 
     *,
@@ -44,7 +47,7 @@
       margin: 0;
       color: var(--color-text);
       background: var(--color-background);
-      font-family: sans-serif;
+      font-family: var(--font-family-sans);
       font-size: 16px;
       line-height: 1.7;
       overflow-wrap: anywhere;
@@ -56,8 +59,9 @@
 
     /* キーボード操作時に、選択中の要素を明確に示します。 */
     :focus-visible {
-      outline: 4px solid var(--color-focus);
-      outline-offset: 3px;
+      outline: 4px solid var(--color-black);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--color-focus);
     }
 
     /* 本文へ直接移動するためのスキップリンクです。 */
@@ -77,15 +81,12 @@
       transform: translateY(0);
     }
 
-    .main-content {
-      width: min(calc(100% - 48px), var(--content-width));
-      margin-inline: auto;
-    }
-
     /* =========================================================
        メインコンテンツ
        ========================================================= */
     .main-content {
+      width: min(calc(100% - 48px), var(--content-width));
+      margin-inline: auto;
       padding-block: clamp(40px, 7vw, 72px) 80px;
     }
 
@@ -205,9 +206,6 @@
     @media (max-width: 600px) {
       .main-content {
         width: min(calc(100% - 32px), var(--content-width));
-      }
-
-      .main-content {
         padding-block: 32px 56px;
       }
 
@@ -260,7 +258,7 @@
           目的に合ったツールを選択してください。各ツールは単一HTMLで作成（CSS・JavaScriptはHTML内に記載）されているため、HTMLファイルのみをダウンロードして動かすこともできます。
         </p>
         <p class="intro__text">
-          データは外部に送信されませんが、ライブラリをCDNから取得するための通信が発生するものがあります。
+          データは外部に送信されませんが、ライブラリをCDNから取得するための通信が発生するものがあります。ライブラリを各HTMLと同じフォルダの <code>lib</code> フォルダに保存すると、ローカルのファイルを優先して使用します（手順は各HTML内のコメントを参照）。
         </p>
       </div>
 

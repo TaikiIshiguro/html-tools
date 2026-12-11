@@ -1,226 +1,344 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ローカル画像モザイクツール</title>
-<style>
-  :root {
-    --bg: #ffffff;
-    --panel: #ffffff;
-    --line: #dbe3ef;
-    --text: #172033;
-    --muted: #657087;
-    --primary: #2563eb;
-    --primary-dark: #1d4ed8;
-    --danger: #dc2626;
-    --shadow: 0 12px 34px rgba(31, 45, 70, .10);
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    min-height: 100vh;
-    font-family: sans-serif;
-    color: var(--text);
-    background: var(--bg);
-  }
-  .app { max-width: 1320px; margin: 0 auto; padding: 24px; }
-  header { margin-bottom: 16px; }
-  h1 { margin: 0 0 6px; font-size: clamp(22px, 3vw, 32px); }
-  .lead { margin: 0; color: var(--muted); line-height: 1.7; }
-  .toolbar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-    padding: 14px; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 16px;
-  }
-  button, .file-label, select {
-    min-height: 42px; border: 1px solid var(--line); border-radius: 10px;
-    background: #fff; color: var(--text); padding: 0 14px; font: inherit;
-  }
-  button, .file-label { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 650; }
-  button:hover:not(:disabled), .file-label:hover { border-color: #9db5df; background: #f8faff; }
-  button:focus-visible, .file-label:focus-within, input:focus-visible, select:focus-visible { outline: 3px solid rgba(37, 99, 235, .25); outline-offset: 2px; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .primary { color: #fff; background: var(--primary); border-color: var(--primary); }
-  .primary:hover:not(:disabled) { background: var(--primary-dark); border-color: var(--primary-dark); }
-  .danger { color: var(--danger); }
-  input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  .separator { width: 1px; height: 32px; background: var(--line); margin: 0 2px; }
-  .strength {
-    display: flex; align-items: center; gap: 9px; padding: 0 4px; min-height: 42px;
-  }
-  .strength label { font-weight: 650; white-space: nowrap; }
-  input[type="range"] { width: min(220px, 30vw); accent-color: var(--primary); }
-  output { min-width: 48px; color: var(--primary); font-weight: 750; }
-  .workspace {
-    min-height: 520px; background: #e8edf5; border: 1px solid var(--line); border-radius: 16px;
-    box-shadow: var(--shadow); overflow: hidden; position: relative;
-    display: grid; place-items: center; padding: 20px;
-  }
-  .drop-zone {
-    width: min(640px, 90%); padding: 54px 24px; text-align: center; border: 2px dashed #a6b3c7;
-    border-radius: 18px; background: rgba(255,255,255,.64); color: var(--muted); cursor: pointer;
-  }
-  .drop-zone.dragover { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
-  .drop-zone strong { display: block; color: var(--text); font-size: 19px; margin-bottom: 8px; }
-  .canvas-wrap { display: none; max-width: 100%; max-height: calc(100vh - 260px); overflow: auto; position: relative; line-height: 0; }
-  canvas { display: block; max-width: none; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.16); touch-action: none; cursor: crosshair; }
-  .status {
-    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
-    margin-top: 10px; color: var(--muted); font-size: 13px;
-  }
-  .hint { margin-top: 12px; padding: 12px 14px; border-left: 4px solid var(--primary); background: #eef4ff; border-radius: 8px; line-height: 1.65; }
-  kbd { padding: 2px 6px; background: #fff; border: 1px solid #cfd8e6; border-bottom-width: 2px; border-radius: 5px; }
-  @media (max-width: 720px) {
-    .app { padding: 14px; }
-    .toolbar { align-items: stretch; }
-    .separator { display: none; }
-    .strength { width: 100%; }
-    input[type="range"] { flex: 1; width: auto; }
-    .workspace { min-height: 420px; padding: 10px; }
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="画像の指定範囲にモザイクをかけるツールです。画像はブラウザ内で処理されます。">
+  <title>画像モザイクツール</title>
+  <style>
+    /* =========================================================
+       デジタル庁デザインシステム（DADS）のデザイントークン（抜粋）
+       https://design.digital.go.jp/dads/
+       単一HTMLで配布できるよう、使用するトークンのみ記載しています。
+       ========================================================= */
+    :root {
+      color-scheme: light;
+      --color-white: #ffffff;
+      --color-black: #000000;
+      --color-blue-50: #e8f1fe;
+      --color-blue-100: #d9e6ff;
+      --color-blue-200: #c5d7fb;
+      --color-blue-300: #9db7f9;
+      --color-blue-900: #0017c1;
+      --color-blue-1000: #00118f;
+      --color-blue-1200: #000060;
+      --color-gray-50: #f2f2f2;
+      --color-gray-100: #e6e6e6;
+      --color-gray-200: #cccccc;
+      --color-gray-300: #b3b3b3;
+      --color-gray-536: #767676;
+      --color-gray-600: #666666;
+      --color-gray-700: #4d4d4d;
+      --color-gray-800: #333333;
+      --color-gray-900: #1a1a1a;
+      --color-error-1: #ec0000;
+      --color-error-2: #ce0000;
+      --color-focus-ring: #ffd43d;
+      --color-text: var(--color-gray-800);
+      --color-text-secondary: var(--color-gray-700);
+      --color-border: var(--color-gray-200);
+      --font-family-sans: "Noto Sans JP", sans-serif;
+      --border-radius-4: 0.25rem;
+      --border-radius-6: 0.375rem;
+      --border-radius-8: 0.5rem;
+      --border-radius-12: 0.75rem;
+      --elevation-1: 0 2px 8px 1px rgba(0, 0, 0, 0.1), 0 1px 5px 0 rgba(0, 0, 0, 0.3);
+    }
+
+    /* ---------- 基本 ---------- */
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--color-text);
+      background: var(--color-white);
+      font-family: var(--font-family-sans);
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    :focus-visible {
+      outline: 4px solid var(--color-black);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--color-focus-ring);
+    }
+    .sr-only {
+      position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    kbd {
+      padding: 0 0.375rem; font-family: inherit; font-size: 0.875rem;
+      background: var(--color-white); border: 1px solid var(--color-gray-536); border-bottom-width: 2px; border-radius: var(--border-radius-4);
+    }
+
+    /* ---------- ボタン（DADS） ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem;
+      min-height: 48px; padding: 0.5rem 1rem;
+      border: 1px solid transparent; border-radius: var(--border-radius-8);
+      font-size: 1rem; font-weight: 700; line-height: 1.3;
+      text-decoration: none; text-underline-offset: 3px; white-space: nowrap; cursor: pointer;
+    }
+    .btn--primary { color: var(--color-white); background: var(--color-blue-900); border-color: var(--color-blue-900); }
+    .btn--primary:hover { background: var(--color-blue-1000); border-color: var(--color-blue-1000); text-decoration: underline; }
+    .btn--primary:active { background: var(--color-blue-1200); border-color: var(--color-blue-1200); }
+    .btn--secondary { color: var(--color-blue-900); background: var(--color-white); border-color: var(--color-blue-900); }
+    .btn--secondary:hover { color: var(--color-blue-1000); background: var(--color-blue-200); border-color: var(--color-blue-1000); text-decoration: underline; }
+    .btn--secondary:active { color: var(--color-blue-1200); background: var(--color-blue-300); border-color: var(--color-blue-1200); }
+    .btn--tertiary { color: var(--color-blue-900); background: transparent; text-decoration: underline; }
+    .btn--tertiary:hover { color: var(--color-blue-1000); background: var(--color-blue-50); text-decoration-thickness: 3px; }
+    .btn--tertiary:active { color: var(--color-blue-1200); background: var(--color-blue-100); }
+    .btn:disabled { cursor: not-allowed; text-decoration: none; }
+    .btn--primary:disabled { color: var(--color-gray-50); background: var(--color-gray-300); border-color: var(--color-gray-300); }
+    .btn--secondary:disabled { color: var(--color-gray-300); background: var(--color-white); border-color: var(--color-gray-300); }
+    .btn--tertiary:disabled { color: var(--color-gray-300); background: transparent; }
+
+    /* ---------- フォーム ---------- */
+    .field-label { font-weight: 700; white-space: nowrap; }
+    .select {
+      min-height: 48px; padding: 0.5rem 1rem; color: var(--color-gray-900); background: var(--color-white);
+      border: 1px solid var(--color-gray-600); border-radius: var(--border-radius-8);
+    }
+    .select:hover { border-color: var(--color-black); }
+    input[type="range"] { width: min(220px, 30vw); accent-color: var(--color-blue-900); }
+    output { min-width: 3.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* ---------- レイアウト ---------- */
+    .app { max-width: 1320px; margin: 0 auto; padding: 1.5rem; }
+    .app-header { margin-bottom: 1rem; }
+    .app-header h1 { margin: 0 0 0.25rem; font-size: 1.75rem; line-height: 1.5; }
+    .lead { margin: 0; color: var(--color-text-secondary); }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem;
+      margin-bottom: 1rem; padding: 1rem; background: var(--color-white);
+      border: 1px solid var(--color-border); border-radius: var(--border-radius-12);
+    }
+    .toolbar__group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+    .workspace {
+      position: relative; display: grid; place-items: center; min-height: 520px; padding: 1.25rem;
+      overflow: hidden; background: var(--color-gray-100); border: 1px solid var(--color-border); border-radius: var(--border-radius-12);
+    }
+    .drop-zone {
+      width: min(640px, 90%); padding: 3rem 1.5rem; text-align: center; cursor: pointer;
+      color: var(--color-text-secondary); background: var(--color-white);
+      border: 2px dashed var(--color-gray-536); border-radius: var(--border-radius-12);
+    }
+    .drop-zone:hover, .drop-zone.is-dragover { border-color: var(--color-blue-900); background: var(--color-blue-50); }
+    .drop-zone strong { display: block; margin-bottom: 0.5rem; color: var(--color-text); font-size: 1.25rem; }
+    .drop-zone p { margin: 0.25rem 0; }
+    .canvas-wrap { max-width: 100%; max-height: calc(100vh - 260px); overflow: auto; line-height: 0; }
+    .canvas-wrap[hidden] { display: none; }
+    canvas { display: block; max-width: none; background: var(--color-white); box-shadow: var(--elevation-1); touch-action: none; cursor: crosshair; }
+
+    .status-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin-top: 0.75rem; color: var(--color-text-secondary); font-size: 0.875rem; }
+    .hint {
+      margin-top: 1rem; padding: 0.75rem 1rem; line-height: 1.8;
+      background: var(--color-blue-50); border: 1px solid var(--color-blue-900); border-left-width: 6px; border-radius: var(--border-radius-8);
+    }
+
+    @media (max-width: 720px) {
+      .app { padding: 1rem; }
+      .app-header h1 { font-size: 1.5rem; }
+      input[type="range"] { flex: 1; width: auto; }
+      .workspace { min-height: 420px; padding: 0.5rem; }
+    }
+  </style>
 </head>
 <body>
 <main class="app">
-  <header>
-    <h1>ローカル画像モザイクツール</h1>
+  <header class="app-header">
+    <h1>画像モザイクツール</h1>
     <p class="lead">画像はブラウザ内だけで処理され、外部には送信されません。</p>
   </header>
 
   <section class="toolbar" aria-label="編集ツール">
-    <label for="shapeSelect">範囲：</label>
-    <select id="shapeSelect" aria-label="範囲選択方法">
-      <option value="rect">四角形</option>
-      <option value="ellipse">円・楕円</option>
-      <option value="freehand">フリーハンド</option>
-    </select>
-    <div class="strength">
-      <label for="strength">モザイク強度</label>
+    <div class="toolbar__group">
+      <label class="field-label" for="shapeSelect">範囲の形</label>
+      <select id="shapeSelect" class="select">
+        <option value="rect">四角形</option>
+        <option value="ellipse">円・楕円</option>
+        <option value="freehand">フリーハンド</option>
+      </select>
+    </div>
+    <div class="toolbar__group">
+      <label class="field-label" for="strength">モザイクの粗さ</label>
       <input id="strength" type="range" min="3" max="80" value="18" step="1">
       <output id="strengthValue" for="strength">18 px</output>
     </div>
-    <button id="applyBtn" class="primary" disabled>選択範囲に適用</button>
-    <button id="applyOutsideBtn" disabled>選択範囲以外に適用</button>
-    <button id="cancelBtn" disabled>選択解除</button>
-    <button id="undoBtn" disabled>元に戻す</button>
-    <button id="resetBtn" class="danger" disabled>初期状態に戻す</button>
-    <div class="separator"></div>
-    <button id="downloadPngBtn" disabled>PNG保存</button>
-    <button id="downloadJpegBtn" disabled>JPEG保存</button>
-  </section>
-
-  <section id="workspace" class="workspace">
-    <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="画像を選択またはドロップ">
-      <strong>画像をここにドロップ</strong>
-      またはクリックして画像を選択してください<br>
-      クリップボードの画像は <kbd>Ctrl</kbd>＋<kbd>V</kbd> で貼り付けできます<br>
-      <small>PNG、JPEG、WebPなど、ブラウザが読み込める画像に対応</small>
-      <input id="fileInput" type="file" accept="image/*">
+    <div class="toolbar__group">
+      <button id="applyBtn" class="btn btn--primary" type="button" disabled>選択範囲に適用</button>
+      <button id="applyOutsideBtn" class="btn btn--secondary" type="button" disabled>選択範囲以外に適用</button>
+      <button id="cancelBtn" class="btn btn--tertiary" type="button" disabled>選択解除</button>
     </div>
-    <div id="canvasWrap" class="canvas-wrap"><canvas id="canvas"></canvas></div>
+    <div class="toolbar__group">
+      <button id="undoBtn" class="btn btn--secondary" type="button" disabled>元に戻す</button>
+      <button id="resetBtn" class="btn btn--secondary" type="button" disabled>初期状態に戻す</button>
+    </div>
+    <div class="toolbar__group">
+      <button id="downloadPngBtn" class="btn btn--secondary" type="button" disabled>PNG保存</button>
+      <button id="downloadJpegBtn" class="btn btn--secondary" type="button" disabled>JPEG保存</button>
+      <button id="openAnotherBtn" class="btn btn--tertiary" type="button" disabled>別の画像を開く</button>
+    </div>
   </section>
 
-  <div class="status">
+  <section id="workspace" class="workspace" aria-label="編集領域">
+    <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-describedby="dropZoneHelp">
+      <strong>画像をここにドロップ</strong>
+      <div id="dropZoneHelp">
+        <p>またはクリック（Enterキー）して画像を選択してください。</p>
+        <p>クリップボードの画像は <kbd>Ctrl</kbd>＋<kbd>V</kbd> で貼り付けできます。</p>
+        <p>PNG、JPEG、WebPなど、ブラウザが読み込める画像に対応しています。</p>
+      </div>
+    </div>
+    <input id="fileInput" class="sr-only" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+    <div id="canvasWrap" class="canvas-wrap" hidden>
+      <canvas id="canvas" role="img" aria-label="編集中の画像。ドラッグしてモザイクをかける範囲を選択します。"></canvas>
+    </div>
+  </section>
+
+  <div class="status-bar">
     <span id="imageInfo">画像未選択</span>
-    <span id="statusText" aria-live="polite">画像を読み込んでください。</span>
+    <span id="statusText" role="status" aria-live="polite">画像を読み込んでください。</span>
   </div>
   <div class="hint">
-    画像上をドラッグして範囲を選び、モザイク強度を調整して適用先を選びます。画像は <kbd>Ctrl</kbd>＋<kbd>V</kbd> でも読み込めます。<br>
-    ショートカット：<kbd>Ctrl</kbd>＋<kbd>Z</kbd> で元に戻す、<kbd>Esc</kbd> で選択解除。
+    画像上をドラッグして範囲を選び、モザイクの粗さを調整して適用先を選びます。<br>
+    ショートカット：<kbd>Ctrl</kbd>＋<kbd>Z</kbd> で元に戻す、<kbd>Esc</kbd> で選択解除、<kbd>Ctrl</kbd>＋<kbd>V</kbd> で画像を貼り付け。
   </div>
 </main>
 
 <script>
 (() => {
-  'use strict';
-  const fileInput = document.getElementById('fileInput');
-  const dropZone = document.getElementById('dropZone');
-  const canvasWrap = document.getElementById('canvasWrap');
-  const canvas = document.getElementById('canvas');
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const shapeSelect = document.getElementById('shapeSelect');
-  const strength = document.getElementById('strength');
-  const strengthValue = document.getElementById('strengthValue');
-  const applyBtn = document.getElementById('applyBtn');
-  const applyOutsideBtn = document.getElementById('applyOutsideBtn');
-  const cancelBtn = document.getElementById('cancelBtn');
-  const undoBtn = document.getElementById('undoBtn');
-  const resetBtn = document.getElementById('resetBtn');
-  const downloadPngBtn = document.getElementById('downloadPngBtn');
-  const downloadJpegBtn = document.getElementById('downloadJpegBtn');
-  const imageInfo = document.getElementById('imageInfo');
-  const statusText = document.getElementById('statusText');
+  "use strict";
 
-  let baseCanvas = document.createElement('canvas');
-  let baseCtx = baseCanvas.getContext('2d', { willReadFrequently: true });
+  const MAX_HISTORY = 20;
+  const $ = (id) => document.getElementById(id);
+  const fileInput = $("fileInput");
+  const dropZone = $("dropZone");
+  const workspace = $("workspace");
+  const canvasWrap = $("canvasWrap");
+  const canvas = $("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const shapeSelect = $("shapeSelect");
+  const strength = $("strength");
+  const strengthValue = $("strengthValue");
+  const buttons = {
+    apply: $("applyBtn"),
+    applyOutside: $("applyOutsideBtn"),
+    cancel: $("cancelBtn"),
+    undo: $("undoBtn"),
+    reset: $("resetBtn"),
+    png: $("downloadPngBtn"),
+    jpeg: $("downloadJpegBtn"),
+    openAnother: $("openAnotherBtn")
+  };
+  const imageInfo = $("imageInfo");
+  const statusText = $("statusText");
+
+  // 編集結果を保持する作業用キャンバス（表示用キャンバスには選択範囲を重ねて描く）
+  const baseCanvas = document.createElement("canvas");
+  const baseCtx = baseCanvas.getContext("2d", { willReadFrequently: true });
   let originalImageData = null;
   let history = [];
   let selection = null;
   let drawing = false;
   let start = null;
-  let fileBaseName = 'mosaic-image';
+  let fileBaseName = "mosaic-image";
 
-  const setStatus = text => statusText.textContent = text;
+  const setStatus = (text) => { statusText.textContent = text; };
 
   function updateButtons() {
-    const loaded = canvas.width > 0 && canvas.height > 0 && originalImageData;
-    const hasSelection = !!selection && isValidSelection(selection);
-    applyBtn.disabled = !loaded || !hasSelection;
-    applyOutsideBtn.disabled = !loaded || !hasSelection;
-    cancelBtn.disabled = !hasSelection;
-    undoBtn.disabled = history.length === 0;
-    resetBtn.disabled = !loaded;
-    downloadPngBtn.disabled = !loaded;
-    downloadJpegBtn.disabled = !loaded;
+    const loaded = Boolean(originalImageData);
+    const hasSelection = isValidSelection(selection);
+    buttons.apply.disabled = !loaded || !hasSelection;
+    buttons.applyOutside.disabled = !loaded || !hasSelection;
+    buttons.cancel.disabled = !hasSelection;
+    buttons.undo.disabled = history.length === 0;
+    buttons.reset.disabled = !loaded;
+    buttons.png.disabled = !loaded;
+    buttons.jpeg.disabled = !loaded;
+    buttons.openAnother.disabled = !loaded;
   }
 
-  function loadFile(file, displayName = '') {
-    if (!file || !file.type.startsWith('image/')) {
-      setStatus('画像ファイルを選択してください。');
+  /* ---------- 画像の読み込み ---------- */
+  function loadFile(file, displayName = "") {
+    if (!file || !file.type.startsWith("image/")) {
+      setStatus("画像ファイルを選択してください。");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        canvas.width = baseCanvas.width = img.naturalWidth;
-        canvas.height = baseCanvas.height = img.naturalHeight;
-        baseCtx.clearRect(0, 0, img.naturalWidth, img.naturalHeight);
-        baseCtx.drawImage(img, 0, 0);
-        originalImageData = baseCtx.getImageData(0, 0, baseCanvas.width, baseCanvas.height);
-        history = [];
-        selection = null;
-        const sourceName = displayName || file.name || 'clipboard-image';
-        fileBaseName = sourceName.replace(/\.[^.]+$/, '') + '-mosaic';
-        fitCanvasToWorkspace();
-        render();
-        dropZone.style.display = 'none';
-        canvasWrap.style.display = 'block';
-        imageInfo.textContent = `${displayName || file.name || 'クリップボード画像'} ｜ ${img.naturalWidth} × ${img.naturalHeight}px`;
-        setStatus('画像上をドラッグして範囲を選択してください。');
-        updateButtons();
-      };
-      img.onerror = () => setStatus('画像を読み込めませんでした。別の形式をお試しください。');
-      img.src = e.target.result;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      canvas.width = baseCanvas.width = img.naturalWidth;
+      canvas.height = baseCanvas.height = img.naturalHeight;
+      baseCtx.clearRect(0, 0, img.naturalWidth, img.naturalHeight);
+      baseCtx.drawImage(img, 0, 0);
+      originalImageData = baseCtx.getImageData(0, 0, baseCanvas.width, baseCanvas.height);
+      history = [];
+      selection = null;
+      const sourceName = displayName || file.name || "クリップボード画像";
+      fileBaseName = sourceName.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, "_") + "-mosaic";
+      dropZone.hidden = true;
+      canvasWrap.hidden = false;
+      fitCanvasToWorkspace();
+      render();
+      imageInfo.textContent = `${sourceName}｜${img.naturalWidth} × ${img.naturalHeight}px`;
+      setStatus("画像上をドラッグして範囲を選択してください。");
+      updateButtons();
     };
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setStatus("画像を読み込めませんでした。別の形式をお試しください。");
+    };
+    img.src = url;
+  }
+
+  function closeImage() {
+    if (history.length && !confirm("編集中の画像を閉じます。保存していない変更は失われます。よろしいですか？")) return;
+    originalImageData = null;
+    history = [];
+    selection = null;
+    canvas.width = canvas.height = baseCanvas.width = baseCanvas.height = 0;
+    canvasWrap.hidden = true;
+    dropZone.hidden = false;
+    fileInput.value = "";
+    imageInfo.textContent = "画像未選択";
+    setStatus("画像を読み込んでください。");
+    updateButtons();
+    dropZone.focus();
   }
 
   function fitCanvasToWorkspace() {
-    const maxW = Math.max(280, document.getElementById('workspace').clientWidth - 42);
+    const maxW = Math.max(280, workspace.clientWidth - 42);
     const maxH = Math.max(320, window.innerHeight - 300);
     const scale = Math.min(1, maxW / canvas.width, maxH / canvas.height);
     canvas.style.width = `${Math.round(canvas.width * scale)}px`;
     canvas.style.height = `${Math.round(canvas.height * scale)}px`;
   }
 
+  /* ---------- 選択範囲 ---------- */
   function pointFromEvent(e) {
     const r = canvas.getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(canvas.width, (e.clientX - r.left) * canvas.width / r.width)),
       y: Math.max(0, Math.min(canvas.height, (e.clientY - r.top) * canvas.height / r.height))
     };
+  }
+
+  /** 選択形状を現在のパスに追加します（beginPathは呼びません）。 */
+  function addSelectionToPath(targetCtx, sel, close = true) {
+    if (sel.type === "rect") {
+      targetCtx.rect(sel.x, sel.y, sel.w, sel.h);
+    } else if (sel.type === "ellipse") {
+      targetCtx.ellipse(sel.x + sel.w / 2, sel.y + sel.h / 2, Math.abs(sel.w / 2), Math.abs(sel.h / 2), 0, 0, Math.PI * 2);
+    } else if (sel.points.length) {
+      targetCtx.moveTo(sel.points[0].x, sel.points[0].y);
+      sel.points.slice(1).forEach((p) => targetCtx.lineTo(p.x, p.y));
+      if (close) targetCtx.closePath();
+    }
   }
 
   function render() {
@@ -233,28 +351,18 @@
   function drawSelectionOverlay(sel) {
     ctx.save();
     ctx.lineWidth = Math.max(2, Math.min(canvas.width, canvas.height) / 400);
-    ctx.strokeStyle = '#00a8ff';
-    ctx.fillStyle = 'rgba(0, 168, 255, 0.18)';
     ctx.setLineDash([10, 7]);
     ctx.beginPath();
-    if (sel.type === 'rect') {
-      ctx.rect(sel.x, sel.y, sel.w, sel.h);
-    } else if (sel.type === 'ellipse') {
-      ctx.ellipse(sel.x + sel.w / 2, sel.y + sel.h / 2, Math.abs(sel.w / 2), Math.abs(sel.h / 2), 0, 0, Math.PI * 2);
-    } else if (sel.type === 'freehand' && sel.points.length) {
-      ctx.moveTo(sel.points[0].x, sel.points[0].y);
-      sel.points.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
-      if (!drawing && sel.points.length > 2) ctx.closePath();
-    }
+    addSelectionToPath(ctx, sel, !drawing && (sel.type !== "freehand" || sel.points.length > 2));
+    ctx.fillStyle = "rgba(0, 23, 193, 0.18)"; // DADS blue-900 を半透明で使用
     ctx.fill();
+    // 白黒の二重線で、どんな画像の上でも範囲が見えるようにします。
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+    ctx.lineDashOffset = 8;
+    ctx.strokeStyle = "#0017c1";
     ctx.stroke();
     ctx.restore();
-  }
-
-  function isValidSelection(sel) {
-    if (!sel) return false;
-    if (sel.type === 'freehand') return sel.points.length >= 3 && polygonArea(sel.points) > 9;
-    return Math.abs(sel.w) >= 2 && Math.abs(sel.h) >= 2;
   }
 
   function polygonArea(points) {
@@ -265,25 +373,45 @@
     return Math.abs(a / 2);
   }
 
-  canvas.addEventListener('pointerdown', e => {
+  function isValidSelection(sel) {
+    if (!sel) return false;
+    if (sel.type === "freehand") return sel.points.length >= 3 && polygonArea(sel.points) > 9;
+    return Math.abs(sel.w) >= 2 && Math.abs(sel.h) >= 2;
+  }
+
+  function selectionBounds(sel) {
+    if (sel.type !== "freehand") return { x: sel.x, y: sel.y, w: sel.w, h: sel.h };
+    const xs = sel.points.map((p) => p.x);
+    const ys = sel.points.map((p) => p.y);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  }
+
+  function clearSelection(message = "選択を解除しました。") {
+    selection = null;
+    render();
+    updateButtons();
+    setStatus(message);
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
     if (!originalImageData) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     drawing = true;
     start = pointFromEvent(e);
     const type = shapeSelect.value;
-    selection = type === 'freehand'
-      ? { type, points: [start] }
-      : { type, x: start.x, y: start.y, w: 0, h: 0 };
+    selection = type === "freehand" ? { type, points: [start] } : { type, x: start.x, y: start.y, w: 0, h: 0 };
     render();
     updateButtons();
   });
 
-  canvas.addEventListener('pointermove', e => {
+  canvas.addEventListener("pointermove", (e) => {
     if (!drawing || !selection) return;
     e.preventDefault();
     const p = pointFromEvent(e);
-    if (selection.type === 'freehand') {
+    if (selection.type === "freehand") {
       const last = selection.points[selection.points.length - 1];
       if (Math.hypot(p.x - last.x, p.y - last.y) >= 2) selection.points.push(p);
     } else {
@@ -298,216 +426,149 @@
   function endDrawing(e) {
     if (!drawing) return;
     drawing = false;
-    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) { /* 既に解放済み */ }
     if (!isValidSelection(selection)) {
       selection = null;
-      setStatus('選択範囲が小さすぎます。もう一度選択してください。');
+      setStatus("選択範囲が小さすぎます。もう一度選択してください。");
     } else {
-      setStatus('範囲を選択しました。強度を調整して適用してください。');
+      setStatus("範囲を選択しました。粗さを調整して適用してください。");
     }
     render();
     updateButtons();
   }
-  canvas.addEventListener('pointerup', endDrawing);
-  canvas.addEventListener('pointercancel', endDrawing);
+  canvas.addEventListener("pointerup", endDrawing);
+  canvas.addEventListener("pointercancel", endDrawing);
 
-  // 選択形状を現在の描画パスとして作成する。
-  // このパスでクリッピングすることで、選択範囲外の画素は一切変更しない。
-  function createSelectionPath(targetCtx, sel) {
-    targetCtx.beginPath();
-    if (sel.type === 'rect') {
-      targetCtx.rect(sel.x, sel.y, sel.w, sel.h);
-    } else if (sel.type === 'ellipse') {
-      targetCtx.ellipse(
-        sel.x + sel.w / 2,
-        sel.y + sel.h / 2,
-        Math.abs(sel.w / 2),
-        Math.abs(sel.h / 2),
-        0, 0, Math.PI * 2
-      );
-    } else {
-      targetCtx.moveTo(sel.points[0].x, sel.points[0].y);
-      sel.points.slice(1).forEach(point => targetCtx.lineTo(point.x, point.y));
-      targetCtx.closePath();
-    }
-  }
-
-  function selectionBounds(sel) {
-    if (sel.type !== 'freehand') {
-      return { x: sel.x, y: sel.y, w: sel.w, h: sel.h };
-    }
-    const xs = sel.points.map(point => point.x);
-    const ys = sel.points.map(point => point.y);
-    const x1 = Math.min(...xs);
-    const y1 = Math.min(...ys);
-    const x2 = Math.max(...xs);
-    const y2 = Math.max(...ys);
-    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
-  }
-
-  // 指定矩形のモザイク画像を生成する。
+  /* ---------- モザイク処理 ---------- */
+  /** 作業用キャンバスの指定矩形を縮小→拡大して、モザイク画像を作ります。 */
   function createMosaicCanvas(x, y, width, height, blockSize) {
-    const sourceCanvas = document.createElement('canvas');
-    sourceCanvas.width = width;
-    sourceCanvas.height = height;
-    const sourceCtx = sourceCanvas.getContext('2d');
-    sourceCtx.drawImage(baseCanvas, x, y, width, height, 0, 0, width, height);
-
-    const smallCanvas = document.createElement('canvas');
-    smallCanvas.width = Math.max(1, Math.ceil(width / blockSize));
-    smallCanvas.height = Math.max(1, Math.ceil(height / blockSize));
-    const smallCtx = smallCanvas.getContext('2d');
+    const small = document.createElement("canvas");
+    small.width = Math.max(1, Math.ceil(width / blockSize));
+    small.height = Math.max(1, Math.ceil(height / blockSize));
+    const smallCtx = small.getContext("2d");
     smallCtx.imageSmoothingEnabled = true;
-    smallCtx.drawImage(sourceCanvas, 0, 0, smallCanvas.width, smallCanvas.height);
+    smallCtx.drawImage(baseCanvas, x, y, width, height, 0, 0, small.width, small.height);
 
-    const mosaicCanvas = document.createElement('canvas');
-    mosaicCanvas.width = width;
-    mosaicCanvas.height = height;
-    const mosaicCtx = mosaicCanvas.getContext('2d');
+    const mosaic = document.createElement("canvas");
+    mosaic.width = width;
+    mosaic.height = height;
+    const mosaicCtx = mosaic.getContext("2d");
     mosaicCtx.imageSmoothingEnabled = false;
-    mosaicCtx.drawImage(
-      smallCanvas,
-      0, 0, smallCanvas.width, smallCanvas.height,
-      0, 0, width, height
-    );
-    return mosaicCanvas;
+    mosaicCtx.drawImage(small, 0, 0, small.width, small.height, 0, 0, width, height);
+    return mosaic;
   }
 
-  // 選択範囲の内側、または外側だけにモザイクを適用する。
+  /** 選択範囲の内側、または外側だけにモザイクを適用します。範囲外の画素は変更しません。 */
   function applyMosaic(outside = false) {
     if (!isValidSelection(selection)) return;
-
     history.push(baseCtx.getImageData(0, 0, baseCanvas.width, baseCanvas.height));
-    if (history.length > 20) history.shift();
-
+    if (history.length > MAX_HISTORY) history.shift();
     const blockSize = Number(strength.value);
 
+    baseCtx.save();
+    baseCtx.beginPath();
     if (outside) {
-      // 画像全体のモザイクを作り、偶奇規則で選択部分をくり抜いて外側だけ描画する。
-      const mosaicCanvas = createMosaicCanvas(
-        0, 0, baseCanvas.width, baseCanvas.height, blockSize
-      );
-      baseCtx.save();
-      baseCtx.beginPath();
+      // 画像全体の矩形から選択形状を偶奇規則でくり抜き、外側だけをクリップします。
       baseCtx.rect(0, 0, baseCanvas.width, baseCanvas.height);
-      if (selection.type === 'rect') {
-        baseCtx.rect(selection.x, selection.y, selection.w, selection.h);
-      } else if (selection.type === 'ellipse') {
-        baseCtx.ellipse(
-          selection.x + selection.w / 2,
-          selection.y + selection.h / 2,
-          Math.abs(selection.w / 2),
-          Math.abs(selection.h / 2),
-          0, 0, Math.PI * 2
-        );
-      } else {
-        baseCtx.moveTo(selection.points[0].x, selection.points[0].y);
-        selection.points.slice(1).forEach(point => baseCtx.lineTo(point.x, point.y));
-        baseCtx.closePath();
-      }
-      baseCtx.clip('evenodd');
-      baseCtx.drawImage(mosaicCanvas, 0, 0);
-      baseCtx.restore();
+      addSelectionToPath(baseCtx, selection);
+      baseCtx.clip("evenodd");
+      baseCtx.drawImage(createMosaicCanvas(0, 0, baseCanvas.width, baseCanvas.height, blockSize), 0, 0);
     } else {
-      // 選択範囲を含む最小矩形だけ処理し、選択形状の内側へ上書きする。
-      const bounds = selectionBounds(selection);
-      const x = Math.max(0, Math.floor(bounds.x));
-      const y = Math.max(0, Math.floor(bounds.y));
-      const right = Math.min(baseCanvas.width, Math.ceil(bounds.x + bounds.w));
-      const bottom = Math.min(baseCanvas.height, Math.ceil(bounds.y + bounds.h));
-      const width = Math.max(1, right - x);
-      const height = Math.max(1, bottom - y);
-      const mosaicCanvas = createMosaicCanvas(x, y, width, height, blockSize);
-
-      baseCtx.save();
-      createSelectionPath(baseCtx, selection);
+      // 選択範囲を含む最小矩形だけを処理し、選択形状の内側へ描画します。
+      const b = selectionBounds(selection);
+      const x = Math.max(0, Math.floor(b.x));
+      const y = Math.max(0, Math.floor(b.y));
+      const width = Math.max(1, Math.min(baseCanvas.width, Math.ceil(b.x + b.w)) - x);
+      const height = Math.max(1, Math.min(baseCanvas.height, Math.ceil(b.y + b.h)) - y);
+      addSelectionToPath(baseCtx, selection);
       baseCtx.clip();
-      baseCtx.drawImage(mosaicCanvas, x, y);
-      baseCtx.restore();
+      baseCtx.drawImage(createMosaicCanvas(x, y, width, height, blockSize), x, y);
     }
+    baseCtx.restore();
 
-    selection = null;
-    render();
-    setStatus(outside
-      ? '選択範囲を除く部分にモザイクを適用しました。'
-      : '選択範囲の内側だけにモザイクを適用しました。');
-    updateButtons();
+    clearSelection(outside ? "選択範囲を除く部分にモザイクを適用しました。" : "選択範囲の内側にモザイクを適用しました。");
   }
 
   function undo() {
     const prev = history.pop();
     if (!prev) return;
     baseCtx.putImageData(prev, 0, 0);
-    selection = null;
-    render();
-    setStatus('直前の編集を元に戻しました。');
-    updateButtons();
+    clearSelection("直前の編集を元に戻しました。");
   }
 
   function reset() {
     if (!originalImageData) return;
+    if (history.length && !confirm("すべての編集を取り消して、読み込み直後の状態に戻しますか？")) return;
     history = [];
     baseCtx.putImageData(originalImageData, 0, 0);
-    selection = null;
-    render();
-    setStatus('読み込み直後の状態に戻しました。');
-    updateButtons();
+    clearSelection("読み込み直後の状態に戻しました。");
   }
 
+  /* ---------- 保存 ---------- */
   function download(type) {
     if (!originalImageData) return;
-    const out = document.createElement('canvas');
-    out.width = baseCanvas.width; out.height = baseCanvas.height;
-    const octx = out.getContext('2d');
-    if (type === 'image/jpeg') {
-      octx.fillStyle = '#fff'; octx.fillRect(0, 0, out.width, out.height);
+    const out = document.createElement("canvas");
+    out.width = baseCanvas.width;
+    out.height = baseCanvas.height;
+    const outCtx = out.getContext("2d");
+    if (type === "image/jpeg") {
+      // JPEGは透明を扱えないため白背景にします。
+      outCtx.fillStyle = "#ffffff";
+      outCtx.fillRect(0, 0, out.width, out.height);
     }
-    octx.drawImage(baseCanvas, 0, 0);
-    out.toBlob(blob => {
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${fileBaseName}.${type === 'image/png' ? 'png' : 'jpg'}`;
+    outCtx.drawImage(baseCanvas, 0, 0);
+    const label = type === "image/png" ? "PNG" : "JPEG";
+    out.toBlob((blob) => {
+      if (!blob) { setStatus(`${label}形式で保存できませんでした。`); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${fileBaseName}.${type === "image/png" ? "png" : "jpg"}`;
+      document.body.appendChild(a);
       a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      setStatus(`${type === 'image/png' ? 'PNG' : 'JPEG'}形式で保存しました。`);
-    }, type, type === 'image/jpeg' ? 0.92 : undefined);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus(`${label}形式で保存しました。`);
+    }, type, type === "image/jpeg" ? 0.92 : undefined);
   }
 
-  // クリップボードに含まれる最初の画像を読み込む。
-  document.addEventListener('paste', event => {
-    const items = Array.from(event.clipboardData?.items || []);
-    const imageItem = items.find(item => item.type.startsWith('image/'));
-    if (!imageItem) {
-      setStatus('クリップボードに画像が見つかりませんでした。');
+  /* ---------- イベント登録 ---------- */
+  // クリップボードに含まれる最初の画像を読み込みます。
+  document.addEventListener("paste", (event) => {
+    const item = Array.from(event.clipboardData?.items || []).find((i) => i.type.startsWith("image/"));
+    const file = item?.getAsFile();
+    if (!file) {
+      setStatus("クリップボードに画像が見つかりませんでした。");
       return;
     }
-    const imageFile = imageItem.getAsFile();
-    if (imageFile) {
-      event.preventDefault();
-      loadFile(imageFile, 'クリップボード画像');
-    }
+    event.preventDefault();
+    loadFile(file, "クリップボード画像");
   });
 
-  fileInput.addEventListener('change', e => loadFile(e.target.files[0]));
-  dropZone.addEventListener('click', () => fileInput.click());
-  dropZone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fileInput.click(); });
-  ['dragenter', 'dragover'].forEach(name => dropZone.addEventListener(name, e => { e.preventDefault(); dropZone.classList.add('dragover'); }));
-  ['dragleave', 'drop'].forEach(name => dropZone.addEventListener(name, e => { e.preventDefault(); dropZone.classList.remove('dragover'); }));
-  dropZone.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
-  strength.addEventListener('input', () => strengthValue.value = `${strength.value} px`);
-  shapeSelect.addEventListener('change', () => { selection = null; render(); updateButtons(); setStatus('選択方法を変更しました。画像上をドラッグしてください。'); });
-  applyBtn.addEventListener('click', () => applyMosaic(false));
-  applyOutsideBtn.addEventListener('click', () => applyMosaic(true));
-  cancelBtn.addEventListener('click', () => { selection = null; render(); updateButtons(); setStatus('選択を解除しました。'); });
-  undoBtn.addEventListener('click', undo);
-  resetBtn.addEventListener('click', reset);
-  downloadPngBtn.addEventListener('click', () => download('image/png'));
-  downloadJpegBtn.addEventListener('click', () => download('image/jpeg'));
-  window.addEventListener('resize', () => { if (originalImageData) fitCanvasToWorkspace(); });
-  window.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
-    if (e.key === 'Escape' && selection) { selection = null; render(); updateButtons(); setStatus('選択を解除しました。'); }
+  fileInput.addEventListener("change", (e) => loadFile(e.target.files[0]));
+  dropZone.addEventListener("click", () => fileInput.click());
+  dropZone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+  });
+  ["dragenter", "dragover"].forEach((name) => dropZone.addEventListener(name, (e) => { e.preventDefault(); dropZone.classList.add("is-dragover"); }));
+  ["dragleave", "drop"].forEach((name) => dropZone.addEventListener(name, (e) => { e.preventDefault(); dropZone.classList.remove("is-dragover"); }));
+  dropZone.addEventListener("drop", (e) => loadFile(e.dataTransfer.files[0]));
+
+  strength.addEventListener("input", () => { strengthValue.value = `${strength.value} px`; });
+  shapeSelect.addEventListener("change", () => clearSelection("選択方法を変更しました。画像上をドラッグしてください。"));
+  buttons.apply.addEventListener("click", () => applyMosaic(false));
+  buttons.applyOutside.addEventListener("click", () => applyMosaic(true));
+  buttons.cancel.addEventListener("click", () => clearSelection());
+  buttons.undo.addEventListener("click", undo);
+  buttons.reset.addEventListener("click", reset);
+  buttons.png.addEventListener("click", () => download("image/png"));
+  buttons.jpeg.addEventListener("click", () => download("image/jpeg"));
+  buttons.openAnother.addEventListener("click", closeImage);
+  window.addEventListener("resize", () => { if (originalImageData) fitCanvasToWorkspace(); });
+  window.addEventListener("keydown", (e) => {
+    const editing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !editing) { e.preventDefault(); undo(); }
+    if (e.key === "Escape" && selection) clearSelection();
   });
 })();
 </script>

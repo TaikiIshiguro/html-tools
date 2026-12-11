@@ -1,169 +1,1060 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <meta name="description" content="PDFの非公開情報を黒塗りし、ページを画像化（ラスタライズ）して公開用・起案用PDFを作成するツールです。">
   <title>PDF黒塗り・ラスタライズツール</title>
-  <!-- 外部通信はライブラリ取得時のみ。PDFデータはローカルで処理します。 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
-    :root{--blue:#0017c1;--blue-dark:#000082;--blue-pale:#e8f1fe;--ink:#1a1a1a;--sub:#626264;--line:#d8d8db;--bg:#f7f7f8;--white:#fff;--danger:#b40000;--focus:#ffbf47;--shadow:0 2px 10px rgba(0,0,0,.12)}
-    *{box-sizing:border-box} html,body{margin:0;min-height:100%;font-family:sans-serif;color:var(--ink);background:var(--bg)}
-    button,input,select{font:inherit} button{min-height:44px;border-radius:6px;padding:.55rem .9rem;border:2px solid var(--blue);background:var(--white);color:var(--blue);font-weight:700;cursor:pointer}
-    button:hover{background:var(--blue-pale)} button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid var(--focus);outline-offset:2px}
-    button.primary{background:var(--blue);color:#fff} button.primary:hover{background:var(--blue-dark)} button.ghost{border-color:transparent;text-decoration:underline}
-    button:disabled{cursor:not-allowed;opacity:.45}.app-header{background:#fff;border-bottom:1px solid var(--line);padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-    .app-header h1{font-size:1.35rem;margin:0}.privacy{font-size:.86rem;color:#174d2d;background:#e8f6ef;border-radius:999px;padding:5px 10px;font-weight:700}
-    main{padding:20px 24px 100px;max-width:1500px;margin:auto}.dropzone{border:2px dashed #777;border-radius:10px;background:#fff;padding:24px;text-align:center}.dropzone.drag{border-color:var(--blue);background:var(--blue-pale)}
-    .dropzone p{margin:.3rem 0 1rem}.file-meta{margin-top:10px;color:var(--sub);overflow-wrap:anywhere}.workspace{display:none;margin-top:18px}.workspace.active{display:block}
-    .toolbar,.pagebar{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
-    .tool[aria-pressed="true"]{background:var(--blue);color:#fff}.divider{width:1px;height:32px;background:var(--line);margin:0 4px}.spacer{flex:1}.pagebar label{font-weight:700}.pagebar input{width:76px;min-height:42px;border:1px solid #777;border-radius:5px;padding:6px}.page-count{min-width:76px}
-    .viewer-shell{background:#4b4b4f;border-radius:8px;padding:18px;min-height:420px;overflow:auto;display:flex;justify-content:center;align-items:flex-start}
-    .canvas-wrap{position:relative;background:#fff;box-shadow:var(--shadow);line-height:0;max-width:100%}.canvas-wrap canvas{display:block;max-width:100%;height:auto}.overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
-    .status{margin:0 0 10px;min-height:1.5em;font-weight:700}.status.error{color:var(--danger)}
-    .settings-button{position:fixed;left:24px;bottom:24px;width:56px;height:56px;border-radius:50%;padding:0;font-size:25px;background:var(--blue);color:#fff;box-shadow:var(--shadow);z-index:10}
-    dialog{border:0;border-radius:10px;padding:0;box-shadow:0 10px 40px rgba(0,0,0,.32);width:min(560px,calc(100% - 32px))}dialog::backdrop{background:rgba(0,0,0,.52)}
-    .dialog-head{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}.dialog-head h2{margin:0;font-size:1.2rem}.dialog-body{padding:20px}.field{margin-bottom:18px}.field label{display:block;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;min-height:44px;border:1px solid #777;border-radius:5px;padding:8px}.field small{display:block;color:var(--sub);margin-top:5px}.dialog-actions{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
-    .progress{width:min(560px,100%);height:12px;margin-top:8px}.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-    @media(max-width:700px){.app-header{padding:12px 14px;align-items:flex-start;flex-direction:column}main{padding:14px 12px 90px}.viewer-shell{padding:8px}.toolbar button,.pagebar button{padding:.45rem .65rem}.privacy{border-radius:6px}.settings-button{left:16px;bottom:16px}}
+    /* =========================================================
+       デジタル庁デザインシステム（DADS）のデザイントークン（抜粋）
+       https://design.digital.go.jp/dads/
+       単一HTMLで配布できるよう、使用するトークンのみ記載しています。
+       ========================================================= */
+    :root {
+      color-scheme: light;
+      --color-white: #ffffff;
+      --color-black: #000000;
+      --color-blue-50: #e8f1fe;
+      --color-blue-100: #d9e6ff;
+      --color-blue-200: #c5d7fb;
+      --color-blue-300: #9db7f9;
+      --color-blue-900: #0017c1;
+      --color-blue-1000: #00118f;
+      --color-blue-1200: #000060;
+      --color-gray-50: #f2f2f2;
+      --color-gray-100: #e6e6e6;
+      --color-gray-200: #cccccc;
+      --color-gray-300: #b3b3b3;
+      --color-gray-420: #949494;
+      --color-gray-536: #767676;
+      --color-gray-600: #666666;
+      --color-gray-700: #4d4d4d;
+      --color-gray-800: #333333;
+      --color-gray-900: #1a1a1a;
+      --color-success-1: #259d63;
+      --color-success-2: #197a4b;
+      --color-success-bg: #e6f5ec;
+      --color-error-1: #ec0000;
+      --color-error-2: #ce0000;
+      --color-error-bg: #fdeeee;
+      --color-warning-1: #b78f00;
+      --color-warning-bg: #fbf5e0;
+      --color-focus-ring: #ffd43d;
+      --color-text: var(--color-gray-800);
+      --color-text-secondary: var(--color-gray-700);
+      --color-border: var(--color-gray-200);
+      --font-family-sans: "Noto Sans JP", sans-serif;
+      --border-radius-6: 0.375rem;
+      --border-radius-8: 0.5rem;
+      --border-radius-12: 0.75rem;
+      --elevation-1: 0 2px 8px 1px rgba(0, 0, 0, 0.1), 0 1px 5px 0 rgba(0, 0, 0, 0.3);
+      --elevation-4: 0 6px 20px 4px rgba(0, 0, 0, 0.1), 0 2px 6px 0 rgba(0, 0, 0, 0.3);
+    }
+
+    /* ---------- 基本 ---------- */
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--color-text);
+      background: var(--color-gray-50);
+      font-family: var(--font-family-sans);
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    h1, h2, h3 { line-height: 1.5; }
+    /* DADSのフォーカスリング：黒の外枠＋黄色のリング */
+    :focus-visible {
+      outline: 4px solid var(--color-black);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--color-focus-ring);
+    }
+    .sr-only {
+      position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+
+    /* ---------- ボタン（DADS：プライマリー／セカンダリー／テキスト） ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem;
+      min-height: 48px; padding: 0.5rem 1rem;
+      border: 1px solid transparent; border-radius: var(--border-radius-8);
+      font-size: 1rem; font-weight: 700; line-height: 1.3;
+      text-decoration: none; text-underline-offset: 3px; white-space: nowrap; cursor: pointer;
+    }
+    .btn--sm { min-height: 36px; padding: 0.25rem 0.75rem; border-radius: var(--border-radius-6); font-size: 0.875rem; }
+    .btn--primary { color: var(--color-white); background: var(--color-blue-900); border-color: var(--color-blue-900); }
+    .btn--primary:hover { background: var(--color-blue-1000); border-color: var(--color-blue-1000); text-decoration: underline; }
+    .btn--primary:active { background: var(--color-blue-1200); border-color: var(--color-blue-1200); }
+    .btn--secondary { color: var(--color-blue-900); background: var(--color-white); border-color: var(--color-blue-900); }
+    .btn--secondary:hover { color: var(--color-blue-1000); background: var(--color-blue-200); border-color: var(--color-blue-1000); text-decoration: underline; }
+    .btn--secondary:active { color: var(--color-blue-1200); background: var(--color-blue-300); border-color: var(--color-blue-1200); }
+    .btn--tertiary { color: var(--color-blue-900); background: transparent; text-decoration: underline; }
+    .btn--tertiary:hover { color: var(--color-blue-1000); background: var(--color-blue-50); text-decoration-thickness: 3px; }
+    .btn--tertiary:active { color: var(--color-blue-1200); background: var(--color-blue-100); }
+    /* 選択状態を持つトグルボタン */
+    .btn[aria-pressed="true"] { color: var(--color-white); background: var(--color-blue-900); border-color: var(--color-blue-900); }
+    .btn:disabled { cursor: not-allowed; text-decoration: none; }
+    .btn--primary:disabled { color: var(--color-gray-50); background: var(--color-gray-300); border-color: var(--color-gray-300); }
+    .btn--secondary:disabled { color: var(--color-gray-300); background: var(--color-white); border-color: var(--color-gray-300); }
+    .btn--tertiary:disabled { color: var(--color-gray-300); background: transparent; }
+
+    /* ---------- フォーム ---------- */
+    .field { margin: 0 0 1.5rem; }
+    .field__label { display: block; margin-bottom: 0.5rem; font-weight: 700; }
+    .field__support { display: block; margin-top: 0.25rem; color: var(--color-text-secondary); font-size: 0.875rem; line-height: 1.6; }
+    .input, .select {
+      width: 100%; min-height: 48px; padding: 0.5rem 1rem;
+      color: var(--color-gray-900); background: var(--color-white);
+      border: 1px solid var(--color-gray-600); border-radius: var(--border-radius-8);
+    }
+    .input:hover, .select:hover { border-color: var(--color-black); }
+    .input:disabled, .select:disabled { color: var(--color-gray-536); background: var(--color-gray-50); border-color: var(--color-gray-300); }
+    .input--color { width: 96px; padding: 0.25rem; cursor: pointer; }
+    .input--number { width: 120px; }
+    .checkbox { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 48px; font-weight: 700; cursor: pointer; }
+    .checkbox input { width: 24px; height: 24px; margin: 0; accent-color: var(--color-blue-900); cursor: pointer; }
+    fieldset { margin: 0 0 1.5rem; padding: 1rem 1.25rem 0; border: 1px solid var(--color-border); border-radius: var(--border-radius-8); }
+    legend { padding: 0 0.5rem; font-weight: 700; }
+    .field-row { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: flex-end; }
+    .field-row .field { margin-bottom: 1rem; }
+    .range-row { display: flex; align-items: center; gap: 1rem; }
+    .range-row input[type="range"] { flex: 1; accent-color: var(--color-blue-900); }
+    .range-row output { min-width: 4em; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .sub-options { padding-left: 2rem; }
+
+    /* ---------- お知らせ（ステータス表示） ---------- */
+    .notice {
+      margin: 0 0 1rem; padding: 0.75rem 1rem;
+      border: 1px solid var(--color-blue-900); border-left-width: 6px; border-radius: var(--border-radius-8);
+      background: var(--color-blue-50);
+      white-space: pre-line;
+    }
+    .notice:empty { display: none; }
+    .notice--success { border-color: var(--color-success-1); background: var(--color-success-bg); }
+    .notice--warning { border-color: var(--color-warning-1); background: var(--color-warning-bg); }
+    .notice--error { border-color: var(--color-error-1); background: var(--color-error-bg); color: var(--color-error-2); font-weight: 700; }
+
+    /* ---------- ヘッダー ---------- */
+    .app-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+      padding: 1rem 1.5rem; background: var(--color-white); border-bottom: 1px solid var(--color-border);
+    }
+    .app-header h1 { margin: 0; font-size: 1.5rem; }
+    .privacy-note { margin: 0; color: var(--color-text-secondary); font-size: 0.875rem; }
+
+    /* ---------- 本体 ---------- */
+    main { max-width: 1500px; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; }
+    .dropzone {
+      padding: 2rem 1.5rem; text-align: center; background: var(--color-white);
+      border: 2px dashed var(--color-gray-536); border-radius: var(--border-radius-12);
+    }
+    .dropzone.is-dragover { border-color: var(--color-blue-900); background: var(--color-blue-50); }
+    .dropzone h2 { margin: 0 0 0.5rem; font-size: 1.25rem; }
+    .dropzone p { margin: 0 0 1rem; }
+    .file-meta { margin: 0 0 1rem; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+    .workspace[hidden] { display: none; }
+
+    .toolbar, .pagebar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
+      margin-bottom: 0.75rem; padding: 0.75rem; background: var(--color-white);
+      border: 1px solid var(--color-border); border-radius: var(--border-radius-8);
+    }
+    .toolbar__group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .toolbar__group + .toolbar__group { padding-left: 1rem; border-left: 1px solid var(--color-border); }
+    .toolbar__label { font-size: 0.875rem; font-weight: 700; color: var(--color-text-secondary); }
+    .toolbar__spacer { flex: 1; }
+    .pagebar .input { width: 88px; min-height: 36px; padding: 0.25rem 0.5rem; }
+    .page-count { min-width: 4em; }
+    .progress { display: block; width: min(560px, 100%); height: 12px; margin: -0.5rem 0 1rem; accent-color: var(--color-blue-900); }
+    .progress[hidden] { display: none; }
+
+    .viewer-shell {
+      display: flex; justify-content: center; align-items: flex-start; min-height: 420px; padding: 1rem;
+      overflow: auto; background: var(--color-gray-700); border-radius: var(--border-radius-8);
+    }
+    .canvas-wrap { position: relative; max-width: 100%; line-height: 0; background: var(--color-white); box-shadow: var(--elevation-1); }
+    .canvas-wrap canvas { display: block; max-width: 100%; height: auto; }
+    .overlay { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+
+    /* ---------- ダイアログ ---------- */
+    dialog {
+      width: min(640px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 0;
+      border: 0; border-radius: var(--border-radius-12); box-shadow: var(--elevation-4); color: var(--color-text);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+    .dialog__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--color-border); }
+    .dialog__head h2 { margin: 0; font-size: 1.25rem; }
+    .dialog__body { padding: 1.5rem; }
+    .dialog__actions { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 1rem 1.5rem; border-top: 1px solid var(--color-border); }
+
+    @media (max-width: 700px) {
+      .app-header { padding: 0.75rem 1rem; }
+      .app-header h1 { font-size: 1.25rem; }
+      main { padding: 1rem 0.75rem 3rem; }
+      .viewer-shell { padding: 0.5rem; }
+      .toolbar__group + .toolbar__group { padding-left: 0; border-left: 0; }
+    }
   </style>
 </head>
 <body>
-<header class="app-header"><h1>PDF黒塗り・ラスタライズツール</h1><div class="privacy">端末内で処理・PDFは外部送信しません</div></header>
+<header class="app-header">
+  <h1>PDF黒塗り・ラスタライズツール</h1>
+  <p class="privacy-note">PDFは端末内で処理し、外部へ送信しません。</p>
+</header>
+
 <main>
   <section id="dropzone" class="dropzone" aria-labelledby="dropTitle">
-    <h2 id="dropTitle">PDFを読み込む</h2><p>ここにPDFをドラッグ＆ドロップするか、ファイル選択ダイアログを使用してください。</p>
-    <button id="selectFile" type="button" class="primary">PDFを選択</button><input id="fileInput" class="sr-only" type="file" accept="application/pdf,.pdf">
-    <div id="fileMeta" class="file-meta" aria-live="polite"></div>
+    <h2 id="dropTitle">PDFを読み込む</h2>
+    <p>ここにPDFをドラッグ＆ドロップするか、「PDFを選択」ボタンから選択してください。</p>
+    <button id="selectFile" type="button" class="btn btn--primary">PDFを選択</button>
+    <input id="fileInput" class="sr-only" type="file" accept="application/pdf,.pdf" tabindex="-1" aria-hidden="true">
   </section>
 
-  <section id="workspace" class="workspace" aria-label="黒塗り範囲の編集">
-    <div id="status" class="status" aria-live="polite"></div><progress id="progress" class="progress" max="100" value="0" hidden></progress>
+  <div id="status" class="notice" role="status" aria-live="polite"></div>
+  <progress id="progress" class="progress" max="100" value="0" hidden></progress>
+
+  <section id="workspace" class="workspace" aria-label="黒塗り範囲の編集" hidden>
+    <p id="fileMeta" class="file-meta"></p>
+
     <div class="toolbar" role="toolbar" aria-label="編集と出力">
-      <button class="tool" data-tool="rect" type="button" aria-pressed="true">□ 長方形</button>
-      <button class="tool" data-tool="ellipse" type="button" aria-pressed="false">○ 丸型</button>
-      <button class="tool" data-tool="freehand" type="button" aria-pressed="false">✎ フリーハンド</button>
-      <span class="divider" aria-hidden="true"></span>
-      <button id="undo" type="button">元に戻す</button><button id="clearPage" type="button">このページを全消去</button>
-      <span class="spacer"></span>
-      <button id="openAnother" type="button">別のファイルを開く</button>
-      <button id="downloadDraft" type="button" class="primary">起案用PDF</button><button id="downloadPublic" type="button" class="primary">公開用PDF</button>
+      <div class="toolbar__group" role="group" aria-label="範囲の形">
+        <span class="toolbar__label" aria-hidden="true">形</span>
+        <button class="btn btn--secondary btn--sm tool" data-tool="rect" type="button" aria-pressed="true">□ 長方形</button>
+        <button class="btn btn--secondary btn--sm tool" data-tool="ellipse" type="button" aria-pressed="false">○ 楕円</button>
+        <button class="btn btn--secondary btn--sm tool" data-tool="freehand" type="button" aria-pressed="false">✎ フリーハンド</button>
+      </div>
+      <div class="toolbar__group" role="group" aria-label="編集">
+        <button id="undo" class="btn btn--secondary btn--sm" type="button" title="このページで最後に描いた範囲を削除（Ctrl＋Z）">元に戻す</button>
+        <button id="clearPage" class="btn btn--secondary btn--sm" type="button">このページを全消去</button>
+      </div>
+      <div class="toolbar__group" role="group" aria-label="範囲データ">
+        <button id="saveMarks" class="btn btn--secondary btn--sm" type="button" title="黒塗り範囲をJSONファイルとして保存">範囲をJSON保存</button>
+        <button id="loadMarks" class="btn btn--secondary btn--sm" type="button" title="保存したJSONファイルから黒塗り範囲を復元">JSONから復元</button>
+        <input id="marksInput" class="sr-only" type="file" accept="application/json,.json" tabindex="-1" aria-hidden="true">
+      </div>
+      <span class="toolbar__spacer"></span>
+      <div class="toolbar__group" role="group" aria-label="ファイル">
+        <button id="openSettings" class="btn btn--tertiary btn--sm" type="button">設定</button>
+        <button id="openAnother" class="btn btn--tertiary btn--sm" type="button">別のファイルを開く</button>
+      </div>
+      <div class="toolbar__group" role="group" aria-label="出力">
+        <button id="downloadDraft" class="btn btn--primary btn--sm" type="button">起案用PDFを保存</button>
+        <button id="downloadPublic" class="btn btn--primary btn--sm" type="button">公開用PDFを保存</button>
+      </div>
     </div>
+
     <nav class="pagebar" aria-label="ページ移動">
-      <button id="firstPage" type="button" aria-label="先頭ページ">|◀</button><button id="prevPage" type="button" aria-label="前のページ">◀</button>
-      <label for="pageNumber">ページ</label><input id="pageNumber" type="number" min="1" value="1"><span id="pageCount" class="page-count">/ 0</span>
-      <button id="nextPage" type="button" aria-label="次のページ">▶</button><button id="lastPage" type="button" aria-label="末尾ページ">▶|</button>
+      <button id="firstPage" class="btn btn--secondary btn--sm" type="button" aria-label="先頭ページ">|◀</button>
+      <button id="prevPage" class="btn btn--secondary btn--sm" type="button" aria-label="前のページ">◀</button>
+      <label for="pageNumber">ページ</label>
+      <input id="pageNumber" class="input" type="number" min="1" value="1" inputmode="numeric">
+      <span id="pageCount" class="page-count">/ 0</span>
+      <button id="nextPage" class="btn btn--secondary btn--sm" type="button" aria-label="次のページ">▶</button>
+      <button id="lastPage" class="btn btn--secondary btn--sm" type="button" aria-label="末尾ページ">▶|</button>
     </nav>
-    <div class="viewer-shell"><div id="canvasWrap" class="canvas-wrap"><canvas id="pdfCanvas"></canvas><canvas id="overlay" class="overlay" aria-label="黒塗り範囲を描画する領域"></canvas></div></div>
+
+    <div class="viewer-shell">
+      <div id="canvasWrap" class="canvas-wrap">
+        <canvas id="pdfCanvas"></canvas>
+        <canvas id="overlay" class="overlay" role="img" aria-label="黒塗り範囲を描画する領域。ドラッグして範囲を指定します。"></canvas>
+      </div>
+    </div>
   </section>
 </main>
-<button id="openSettings" class="settings-button" type="button" aria-label="設定を開く" title="設定">⚙</button>
+
 <dialog id="settingsDialog" aria-labelledby="settingsTitle">
   <form method="dialog" id="settingsForm">
-    <div class="dialog-head"><h2 id="settingsTitle">設定</h2><button id="closeSettingsX" class="ghost" value="cancel" aria-label="設定を閉じる">閉じる</button></div>
-    <div class="dialog-body">
-      <div class="field"><label for="lineColor">囲み線の色</label><input id="lineColor" type="color" value="#d50000"><small>プレビューと起案用PDFに使用します。公開用PDFは黒で塗りつぶします。</small></div>
-      <div class="field"><label for="lineWidth">囲み線の太さ（pt）</label><input id="lineWidth" type="number" min="0.5" max="30" step="0.5" value="3"></div>
-      <div class="field"><label for="publicFilename">公開用ファイル名</label><input id="publicFilename" type="text"></div>
-      <div class="field"><label for="draftFilename">起案用ファイル名</label><input id="draftFilename" type="text"></div>
-      <div class="field"><label for="dpi">出力PDFの画質（DPI）</label><select id="dpi"><option value="150">150 DPI（軽量）</option><option value="200">200 DPI</option><option value="300" selected>300 DPI（標準）</option><option value="400">400 DPI（高精細）</option><option value="600">600 DPI（大容量）</option></select><small>高DPIほどメモリ使用量とファイルサイズが増えます。</small></div>
+    <div class="dialog__head">
+      <h2 id="settingsTitle">設定</h2>
+      <button class="btn btn--tertiary btn--sm" value="cancel" formnovalidate>閉じる</button>
     </div>
-    <div class="dialog-actions"><button value="cancel" type="submit">キャンセル</button><button id="applySettings" value="default" type="submit" class="primary">適用</button></div>
+    <div class="dialog__body">
+      <fieldset>
+        <legend>プレビュー・起案用PDFの表示</legend>
+        <p class="field__support">公開用PDFは、この設定にかかわらず範囲を黒で塗りつぶします。</p>
+
+        <label class="checkbox"><input id="strokeEnabled" type="checkbox" checked>枠線を表示する</label>
+        <div class="sub-options field-row">
+          <div class="field">
+            <label class="field__label" for="strokeColor">枠線の色</label>
+            <input id="strokeColor" class="input input--color" type="color" value="#ec0000">
+          </div>
+          <div class="field">
+            <label class="field__label" for="strokeWidth">枠線の太さ（pt）</label>
+            <input id="strokeWidth" class="input input--number" type="number" min="0.5" max="30" step="0.5" value="3">
+          </div>
+        </div>
+
+        <label class="checkbox"><input id="fillEnabled" type="checkbox">半透明で塗りつぶす</label>
+        <div class="sub-options field-row">
+          <div class="field">
+            <label class="field__label" for="fillColor">塗りつぶしの色</label>
+            <input id="fillColor" class="input input--color" type="color" value="#ffd43d">
+          </div>
+          <div class="field" style="flex:1;min-width:220px">
+            <label class="field__label" for="fillTransparency">透明度</label>
+            <div class="range-row">
+              <input id="fillTransparency" type="range" min="0" max="95" step="5" value="60" aria-describedby="fillTransparencyHelp">
+              <output id="fillTransparencyValue" for="fillTransparency">60%</output>
+            </div>
+            <span id="fillTransparencyHelp" class="field__support">0%で不透明（下の文字が見えなくなります）。値を大きくするほど透けます。</span>
+          </div>
+        </div>
+        <p id="styleError" class="notice notice--error" role="alert"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>出力</legend>
+        <div class="field">
+          <label class="field__label" for="publicFilename">公開用ファイル名</label>
+          <input id="publicFilename" class="input" type="text">
+        </div>
+        <div class="field">
+          <label class="field__label" for="draftFilename">起案用ファイル名</label>
+          <input id="draftFilename" class="input" type="text">
+        </div>
+        <div class="field">
+          <label class="field__label" for="dpi">出力PDFの画質（DPI）</label>
+          <select id="dpi" class="select" aria-describedby="dpiHelp">
+            <option value="150">150 DPI（軽量）</option>
+            <option value="200">200 DPI</option>
+            <option value="300" selected>300 DPI（標準）</option>
+            <option value="400">400 DPI（高精細）</option>
+            <option value="600">600 DPI（大容量）</option>
+          </select>
+          <span id="dpiHelp" class="field__support">高DPIほどメモリ使用量とファイルサイズが増えます。</span>
+        </div>
+      </fieldset>
+    </div>
+    <div class="dialog__actions">
+      <button class="btn btn--secondary" value="cancel" formnovalidate>キャンセル</button>
+      <button id="applySettings" class="btn btn--primary" value="apply">適用</button>
+    </div>
   </form>
 </dialog>
+
 <script>
-'use strict';
+  /* =========================================================
+     外部ライブラリの読み込み設定
+
+     このツールは次のライブラリを使用します。
+       - PDF.js 3.11.174（PDFの描画）     … pdf.min.js / pdf.worker.min.js
+       - pdf-lib 1.17.1（PDFの作成）      … pdf-lib.min.js
+
+     ■ ローカル（オフライン）で動作させる場合
+       1. 下記 cdn のURLから3ファイルをダウンロードします。
+       2. このHTMLと同じフォルダに「lib」フォルダを作り、3ファイルを保存します。
+            apps/
+              pdf_redaction_rasterizer.html
+              lib/pdf.min.js
+              lib/pdf.worker.min.js
+              lib/pdf-lib.min.js
+       3. HTMLを開き直します。lib フォルダにファイルがあれば自動的にそちらを使います。
+          CDNへの通信を完全に止めたい場合は LIBRARY_MODE を "local" にしてください。
+
+     LIBRARY_MODE
+       "auto"  … lib フォルダのファイルを優先し、なければCDNから取得（既定）
+       "local" … lib フォルダのファイルのみ使用（外部通信なし）
+       "cdn"   … CDNのみ使用
+     ========================================================= */
+  const LIBRARY_MODE = "auto";
+  const LIBRARIES = [
+    {
+      name: "PDF.js",
+      local: "./lib/pdf.min.js",
+      cdn: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+      isLoaded: () => typeof window.pdfjsLib !== "undefined",
+      // PDF.jsは本体と同じ場所にあるワーカーファイルも使用します。
+      worker: {
+        local: "./lib/pdf.worker.min.js",
+        cdn: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
+      }
+    },
+    {
+      name: "pdf-lib",
+      local: "./lib/pdf-lib.min.js",
+      cdn: "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js",
+      isLoaded: () => typeof window.PDFLib !== "undefined"
+    }
+  ];
+
+  /** scriptタグを追加し、読み込み完了を待ちます。 */
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = src;
+      if (/^https?:/i.test(src)) {
+        script.crossOrigin = "anonymous";
+        script.referrerPolicy = "no-referrer";
+      }
+      script.onload = () => resolve(src);
+      script.onerror = () => { script.remove(); reject(new Error(`${src} を読み込めませんでした。`)); };
+      document.head.appendChild(script);
+    });
+  }
+
+  /** LIBRARY_MODE に従ってライブラリを読み込み、実際に使用した取得元（"local" / "cdn"）を返します。 */
+  async function loadLibrary(lib) {
+    const order = { auto: ["local", "cdn"], local: ["local"], cdn: ["cdn"] }[LIBRARY_MODE] || ["local", "cdn"];
+    for (const source of order) {
+      try {
+        await loadScript(lib[source]);
+        if (lib.isLoaded()) return source;
+      } catch (error) {
+        console.info(error.message);
+      }
+    }
+    throw new Error(`${lib.name} を読み込めませんでした。`);
+  }
+
+  const librariesReady = Promise.all(LIBRARIES.map(async (lib) => {
+    const source = await loadLibrary(lib);
+    if (lib.worker) window.pdfjsLib.GlobalWorkerOptions.workerSrc = lib.worker[source];
+    return source;
+  }));
+</script>
+
+<script>
+"use strict";
 (() => {
-  const $ = (s) => document.querySelector(s);
-  const els = {drop:$('#dropzone'), file:$('#fileInput'), select:$('#selectFile'), meta:$('#fileMeta'), workspace:$('#workspace'), pdf:$('#pdfCanvas'), overlay:$('#overlay'), wrap:$('#canvasWrap'), page:$('#pageNumber'), count:$('#pageCount'), status:$('#status'), progress:$('#progress'), dialog:$('#settingsDialog')};
-  const ctx = els.pdf.getContext('2d', {alpha:false});
-  const octx = els.overlay.getContext('2d');
-  let pdfDoc = null, originalBytes = null, currentPage = 1, originalName = '', activeTool = 'rect', drawing = false, start = null, working = null, busy = false;
-  let marks = new Map();
-  let settings = {lineColor:'#d50000', lineWidth:3, dpi:300, publicFilename:'', draftFilename:''};
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  /* =========================================================
+     定数・状態
+     ========================================================= */
+  const MARKS_FORMAT = "pdf-redaction-rasterizer/marks";
+  const MARKS_VERSION = 1;
+  const TOOL_LABEL = { rect: "長方形", ellipse: "楕円", freehand: "フリーハンド" };
 
-  function baseName(name){ return name.replace(/\.pdf$/i,''); }
-  function safePdfName(value, fallback){ let v=(value||'').trim().replace(/[\\/:*?"<>|\x00-\x1f]/g,'_'); if(!v)v=fallback; return /\.pdf$/i.test(v)?v:v+'.pdf'; }
-  function setStatus(text, error=false){ els.status.textContent=text; els.status.classList.toggle('error',error); }
-  function setBusy(value){ busy=value; document.querySelectorAll('button,input,select').forEach(el=>{ if(!el.closest('dialog')) el.disabled=value; }); els.progress.hidden=!value; }
-  function configureNames(){ const b=baseName(originalName||'document'); settings.publicFilename=`${b}_公開用.pdf`; settings.draftFilename=`${b}_起案用.pdf`; $('#publicFilename').value=settings.publicFilename; $('#draftFilename').value=settings.draftFilename; }
+  const $ = (selector) => document.querySelector(selector);
+  const els = {
+    drop: $("#dropzone"),
+    file: $("#fileInput"),
+    select: $("#selectFile"),
+    meta: $("#fileMeta"),
+    workspace: $("#workspace"),
+    pdf: $("#pdfCanvas"),
+    overlay: $("#overlay"),
+    wrap: $("#canvasWrap"),
+    page: $("#pageNumber"),
+    count: $("#pageCount"),
+    status: $("#status"),
+    progress: $("#progress"),
+    dialog: $("#settingsDialog"),
+    form: $("#settingsForm"),
+    marksInput: $("#marksInput"),
+    styleError: $("#styleError")
+  };
+  const pdfCtx = els.pdf.getContext("2d", { alpha: false });
+  const overlayCtx = els.overlay.getContext("2d");
 
-  async function loadFile(file){
-    if(!file || (file.type!=='application/pdf' && !/\.pdf$/i.test(file.name))){ setStatus('PDFファイルを選択してください。',true); return; }
-    try{
-      setBusy(true); setStatus('PDFを読み込んでいます…'); originalName=file.name; originalBytes=new Uint8Array(await file.arrayBuffer());
-      pdfDoc=await pdfjsLib.getDocument({data:originalBytes.slice()}).promise; marks=new Map(); currentPage=1; configureNames();
-      els.meta.textContent=`${file.name}（${pdfDoc.numPages}ページ、${(file.size/1024/1024).toFixed(2)} MB）`; els.drop.hidden=true; els.workspace.classList.add('active'); els.count.textContent=`/ ${pdfDoc.numPages}`; els.page.max=pdfDoc.numPages;
-      await renderPage(); setStatus('読み込みました。非公開にする範囲を囲んでください。');
-    }catch(e){ console.error(e); setStatus('PDFを読み込めませんでした。破損・暗号化・パスワード保護の有無を確認してください。',true); }
-    finally{ setBusy(false); updateNav(); }
+  const state = {
+    pdfDoc: null,
+    originalName: "",
+    currentPage: 1,
+    pageWidthPt: 1,       // 表示中ページの幅（pt）。線の太さの換算に使用
+    activeTool: "rect",
+    drawing: false,
+    start: null,
+    working: null,        // 描画中の図形
+    busy: false,
+    marks: new Map()      // ページ番号 → 図形の配列（座標はページに対する0～1の比率）
+  };
+
+  const settings = {
+    style: {
+      strokeEnabled: true,
+      strokeColor: "#ec0000",
+      strokeWidth: 3,
+      fillEnabled: false,
+      fillColor: "#ffd43d",
+      fillTransparency: 60
+    },
+    dpi: 300,
+    publicFilename: "",
+    draftFilename: ""
+  };
+
+  /* =========================================================
+     汎用処理
+     ========================================================= */
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const baseName = (name) => name.replace(/\.pdf$/i, "");
+  const isHexColor = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+
+  function safeFileName(value, fallback, extension) {
+    let name = String(value || "").trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
+    if (!name) name = fallback;
+    return name.toLowerCase().endsWith(extension) ? name : name + extension;
   }
 
-  async function renderPage(){
-    if(!pdfDoc)return; const page=await pdfDoc.getPage(currentPage); const raw=page.getViewport({scale:1});
-    const maxW=Math.min(1100, Math.max(320, document.documentElement.clientWidth-80)); const scale=Math.min(1.7,maxW/raw.width); const vp=page.getViewport({scale});
-    els.pdf.width=Math.ceil(vp.width); els.pdf.height=Math.ceil(vp.height); els.overlay.width=els.pdf.width; els.overlay.height=els.pdf.height; els.wrap.style.width=els.pdf.width+'px'; els.wrap.style.height=els.pdf.height+'px';
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,els.pdf.width,els.pdf.height); await page.render({canvasContext:ctx,viewport:vp,annotationMode:0}).promise;
-    els.page.value=currentPage; redrawOverlay(); updateNav();
+  /** ステータスを表示します。type は info / success / warning / error。 */
+  function setStatus(text, type = "info") {
+    els.status.textContent = text;
+    els.status.className = `notice${type === "info" ? "" : ` notice--${type}`}`;
   }
-  function updateNav(){ const n=pdfDoc?.numPages||0; $('#firstPage').disabled=busy||currentPage<=1;$('#prevPage').disabled=busy||currentPage<=1;$('#nextPage').disabled=busy||currentPage>=n;$('#lastPage').disabled=busy||currentPage>=n; }
-  function pageMarks(){ if(!marks.has(currentPage))marks.set(currentPage,[]); return marks.get(currentPage); }
-  function point(ev){ const r=els.overlay.getBoundingClientRect(); return {x:(ev.clientX-r.left)/r.width, y:(ev.clientY-r.top)/r.height}; }
-  function drawMark(c,m,w,h,color=settings.lineColor,linePt=settings.lineWidth,fill=false){
-    c.save(); c.strokeStyle=color; c.fillStyle=color; c.lineWidth=Math.max(1,linePt*(w/(els.overlay.width||w))); c.lineJoin='round'; c.lineCap='round'; c.beginPath();
-    if(m.type==='rect'){ const x=m.x*w,y=m.y*h,rw=m.w*w,rh=m.h*h;c.rect(x,y,rw,rh); }
-    else if(m.type==='ellipse'){ c.ellipse((m.x+m.w/2)*w,(m.y+m.h/2)*h,Math.abs(m.w*w/2),Math.abs(m.h*h/2),0,0,Math.PI*2); }
-    else if(m.type==='freehand' && m.points.length){ c.moveTo(m.points[0].x*w,m.points[0].y*h);m.points.slice(1).forEach(p=>c.lineTo(p.x*w,p.y*h)); if(m.closed!==false)c.closePath(); }
-    if(fill)c.fill(); c.stroke(); c.restore();
+
+  function setBusy(value) {
+    state.busy = value;
+    els.workspace.querySelectorAll("button, input").forEach((el) => { el.disabled = value; });
+    els.select.disabled = value;
+    els.progress.hidden = !value;
+    if (!value) updateNav();
   }
-  function redrawOverlay(){ octx.clearRect(0,0,els.overlay.width,els.overlay.height); for(const m of (marks.get(currentPage)||[]))drawMark(octx,m,els.overlay.width,els.overlay.height,settings.lineColor,settings.lineWidth,false); if(working)drawMark(octx,working,els.overlay.width,els.overlay.height,settings.lineColor,settings.lineWidth,false); }
-  function normalizedBox(a,b,type){ return {type,x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)}; }
-  els.overlay.addEventListener('pointerdown',ev=>{ if(!pdfDoc||busy)return; drawing=true; els.overlay.setPointerCapture(ev.pointerId); start=point(ev); working=activeTool==='freehand'?{type:'freehand',points:[start],closed:false}:normalizedBox(start,start,activeTool); redrawOverlay(); });
-  els.overlay.addEventListener('pointermove',ev=>{ if(!drawing)return; const p=point(ev); if(activeTool==='freehand'){ const last=working.points.at(-1); if(Math.hypot(p.x-last.x,p.y-last.y)>.002)working.points.push(p); }else working=normalizedBox(start,p,activeTool); redrawOverlay(); });
-  function finishDraw(ev){ if(!drawing)return; drawing=false; try{els.overlay.releasePointerCapture(ev.pointerId)}catch(_){} if(working){ if(working.type==='freehand')working.closed=true; const valid=working.type==='freehand'?working.points.length>2:(working.w>.003&&working.h>.003); if(valid)pageMarks().push(working); } working=null; redrawOverlay(); }
-  els.overlay.addEventListener('pointerup',finishDraw); els.overlay.addEventListener('pointercancel',finishDraw);
 
-  async function go(n){ if(!pdfDoc||busy)return; currentPage=Math.max(1,Math.min(pdfDoc.numPages,Number(n)||1)); await renderPage(); }
-  $('#firstPage').onclick=()=>go(1);$('#prevPage').onclick=()=>go(currentPage-1);$('#nextPage').onclick=()=>go(currentPage+1);$('#lastPage').onclick=()=>go(pdfDoc.numPages);els.page.onchange=()=>go(els.page.value);
-  document.querySelectorAll('.tool').forEach(btn=>btn.onclick=()=>{activeTool=btn.dataset.tool;document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));});
-  $('#undo').onclick=()=>{pageMarks().pop();redrawOverlay();}; $('#clearPage').onclick=()=>{marks.set(currentPage,[]);redrawOverlay();};
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
 
-  async function resetToInitial(){
-    if(busy)return;
-    try{ if(pdfDoc) await pdfDoc.destroy(); }catch(e){ console.warn(e); }
-    pdfDoc=null; originalBytes=null; originalName=''; currentPage=1; marks=new Map(); working=null; drawing=false;
-    els.file.value=''; els.meta.textContent=''; els.workspace.classList.remove('active'); els.drop.hidden=false;
-    els.count.textContent='/ 0'; els.page.value=1; ctx.clearRect(0,0,els.pdf.width,els.pdf.height); octx.clearRect(0,0,els.overlay.width,els.overlay.height); setStatus('');
+  function totalMarkCount() {
+    let count = 0;
+    for (const list of state.marks.values()) count += list.length;
+    return count;
+  }
+
+  /* =========================================================
+     図形の描画
+     座標は0～1の比率で保持し、描画先キャンバスのサイズに合わせて拡大します。
+     ========================================================= */
+
+  /** 図形を現在のパスにサブパスとして追加します（beginPathは呼びません）。 */
+  function addShapeToPath(c, mark, w, h) {
+    if (mark.type === "rect") {
+      c.rect(mark.x * w, mark.y * h, mark.w * w, mark.h * h);
+    } else if (mark.type === "ellipse") {
+      const cx = (mark.x + mark.w / 2) * w;
+      const cy = (mark.y + mark.h / 2) * h;
+      const rx = Math.abs(mark.w * w / 2);
+      const ry = Math.abs(mark.h * h / 2);
+      c.moveTo(cx + rx, cy); // 直前のサブパスと線でつながらないようにする
+      c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    } else if (mark.type === "freehand" && mark.points.length) {
+      // 塗りつぶし規則（nonzero）で重なり部分が抜けないよう、すべて同じ向き（時計回り）で描きます。
+      const points = signedArea(mark.points) < 0 ? [...mark.points].reverse() : mark.points;
+      c.moveTo(points[0].x * w, points[0].y * h);
+      for (const p of points.slice(1)) c.lineTo(p.x * w, p.y * h);
+      if (mark.closed !== false) c.closePath();
+    }
+  }
+
+  /** 多角形の符号付き面積（キャンバス座標で時計回りなら正）。 */
+  function signedArea(points) {
+    let area = 0;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      area += points[j].x * points[i].y - points[i].x * points[j].y;
+    }
+    return area / 2;
+  }
+
+  /**
+   * 起案用（プレビューと同じ見た目）の図形を描画します。
+   * 塗りつぶしは全図形を1つのパスにまとめて一度に塗るため、重なった部分も濃くなりません。
+   * @param {number} pxPerPt 1ptあたりのピクセル数（線の太さの換算用）
+   */
+  function paintDraft(c, list, w, h, pxPerPt, style = settings.style) {
+    if (!list.length) return;
+    c.save();
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    if (style.fillEnabled) {
+      c.beginPath();
+      list.forEach((mark) => addShapeToPath(c, mark, w, h));
+      c.globalAlpha = 1 - style.fillTransparency / 100;
+      c.fillStyle = style.fillColor;
+      c.fill("nonzero");
+      c.globalAlpha = 1;
+    }
+    if (style.strokeEnabled) {
+      c.beginPath();
+      list.forEach((mark) => addShapeToPath(c, mark, w, h));
+      c.strokeStyle = style.strokeColor;
+      c.lineWidth = Math.max(1, style.strokeWidth * pxPerPt);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  /** 公開用：範囲を黒で塗りつぶします。境界のにじみを防ぐため細い黒線でも縁取ります。 */
+  function paintPublic(c, list, w, h, pxPerPt) {
+    if (!list.length) return;
+    c.save();
+    c.beginPath();
+    list.forEach((mark) => addShapeToPath(c, mark, w, h));
+    c.fillStyle = "#000000";
+    c.strokeStyle = "#000000";
+    c.lineJoin = "round";
+    c.lineWidth = Math.max(1, pxPerPt);
+    c.fill("nonzero");
+    c.stroke();
+    c.restore();
+  }
+
+  function redrawOverlay() {
+    const { width: w, height: h } = els.overlay;
+    overlayCtx.clearRect(0, 0, w, h);
+    const list = [...(state.marks.get(state.currentPage) || [])];
+    if (state.working) list.push(state.working);
+    const style = { ...settings.style };
+    // 枠線・塗りつぶしの両方が無効な場合でも、描画中は範囲が分かるよう細線で表示します。
+    if (!style.strokeEnabled && !style.fillEnabled) Object.assign(style, { strokeEnabled: true, strokeWidth: 1 });
+    paintDraft(overlayCtx, list, w, h, w / state.pageWidthPt, style);
+  }
+
+  /* =========================================================
+     PDFの読み込み・表示
+     ========================================================= */
+  async function loadFile(file) {
+    if (!file || (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name))) {
+      setStatus("PDFファイルを選択してください。", "error");
+      return;
+    }
+    try {
+      setBusy(true);
+      setStatus("PDFを読み込んでいます…");
+      await librariesReady;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const pdfDoc = await window.pdfjsLib.getDocument({ data: bytes }).promise;
+      if (state.pdfDoc) await state.pdfDoc.destroy().catch(() => {});
+      Object.assign(state, { pdfDoc, originalName: file.name, currentPage: 1, marks: new Map(), working: null });
+      configureNames();
+
+      els.meta.textContent = `${file.name}（${pdfDoc.numPages}ページ、${(file.size / 1024 / 1024).toFixed(2)} MB）`;
+      els.drop.hidden = true;
+      els.workspace.hidden = false;
+      els.count.textContent = `/ ${pdfDoc.numPages}`;
+      els.page.max = pdfDoc.numPages;
+      await renderPage();
+      setStatus("読み込みました。非公開にする範囲をドラッグして囲んでください。", "success");
+    } catch (error) {
+      console.error(error);
+      setStatus(/読み込めませんでした/.test(error.message)
+        ? `${error.message} インターネット接続、組織の通信制限、または lib フォルダのファイルを確認してください。`
+        : "PDFを読み込めませんでした。破損・暗号化・パスワード保護の有無を確認してください。", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function configureNames() {
+    const base = baseName(state.originalName || "document");
+    settings.publicFilename = `${base}_公開用.pdf`;
+    settings.draftFilename = `${base}_起案用.pdf`;
+  }
+
+  async function renderPage() {
+    if (!state.pdfDoc) return;
+    const page = await state.pdfDoc.getPage(state.currentPage);
+    const raw = page.getViewport({ scale: 1 });
+    const maxWidth = Math.min(1100, Math.max(320, document.documentElement.clientWidth - 80));
+    const viewport = page.getViewport({ scale: Math.min(1.7, maxWidth / raw.width) });
+    state.pageWidthPt = raw.width;
+
+    els.pdf.width = els.overlay.width = Math.ceil(viewport.width);
+    els.pdf.height = els.overlay.height = Math.ceil(viewport.height);
+    els.wrap.style.width = `${els.pdf.width}px`;
+    pdfCtx.fillStyle = "#ffffff";
+    pdfCtx.fillRect(0, 0, els.pdf.width, els.pdf.height);
+    await page.render({ canvasContext: pdfCtx, viewport, annotationMode: 0 }).promise;
+
+    els.page.value = state.currentPage;
+    redrawOverlay();
+    updateNav();
+  }
+
+  function updateNav() {
+    const n = state.pdfDoc?.numPages || 0;
+    const atFirst = state.busy || state.currentPage <= 1;
+    const atLast = state.busy || state.currentPage >= n;
+    $("#firstPage").disabled = atFirst;
+    $("#prevPage").disabled = atFirst;
+    $("#nextPage").disabled = atLast;
+    $("#lastPage").disabled = atLast;
+  }
+
+  async function goToPage(n) {
+    if (!state.pdfDoc || state.busy) return;
+    state.currentPage = clamp(Math.round(Number(n)) || 1, 1, state.pdfDoc.numPages);
+    await renderPage();
+  }
+
+  async function resetToInitial() {
+    if (state.busy) return;
+    if (totalMarkCount() && !confirm("現在の黒塗り範囲は破棄されます。必要に応じて「範囲をJSON保存」で保存してください。\n別のファイルを開きますか？")) return;
+    try { if (state.pdfDoc) await state.pdfDoc.destroy(); } catch (error) { console.warn(error); }
+    Object.assign(state, { pdfDoc: null, originalName: "", currentPage: 1, marks: new Map(), working: null, drawing: false });
+    els.file.value = "";
+    els.meta.textContent = "";
+    els.workspace.hidden = true;
+    els.drop.hidden = false;
+    els.count.textContent = "/ 0";
+    els.page.value = 1;
+    pdfCtx.clearRect(0, 0, els.pdf.width, els.pdf.height);
+    overlayCtx.clearRect(0, 0, els.overlay.width, els.overlay.height);
+    setStatus("");
     els.select.focus();
   }
-  $('#openAnother').onclick=resetToInitial;
-  els.select.onclick=()=>els.file.click(); els.file.onchange=()=>loadFile(els.file.files[0]);
-  ['dragenter','dragover'].forEach(t=>els.drop.addEventListener(t,e=>{e.preventDefault();els.drop.classList.add('drag');})); ['dragleave','drop'].forEach(t=>els.drop.addEventListener(t,e=>{e.preventDefault();els.drop.classList.remove('drag');})); els.drop.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
 
-  $('#openSettings').onclick=()=>{ $('#lineColor').value=settings.lineColor;$('#lineWidth').value=settings.lineWidth;$('#dpi').value=settings.dpi;$('#publicFilename').value=settings.publicFilename;$('#draftFilename').value=settings.draftFilename;els.dialog.showModal(); };
-  $('#settingsForm').addEventListener('submit',e=>{ if(e.submitter?.value==='default'){ settings.lineColor=$('#lineColor').value;settings.lineWidth=Math.max(.5,Math.min(30,Number($('#lineWidth').value)||3));settings.dpi=Math.max(72,Math.min(600,Number($('#dpi').value)||300)); settings.publicFilename=safePdfName($('#publicFilename').value,`${baseName(originalName)}_公開用.pdf`);settings.draftFilename=safePdfName($('#draftFilename').value,`${baseName(originalName)}_起案用.pdf`);redrawOverlay(); } });
-
-  function canvasBlob(canvas,type='image/jpeg',quality=.94){ return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('画像変換に失敗しました。')),type,quality)); }
-  function paintMarks(target, list, mode, pageWidthPt){ const c=target.getContext('2d'); const scale=target.width/pageWidthPt; for(const m of list){ c.save(); c.strokeStyle=mode==='public'?'#000':settings.lineColor;c.fillStyle='#000';c.lineWidth=Math.max(1,settings.lineWidth*scale);c.lineJoin='round';c.lineCap='round';c.beginPath(); const w=target.width,h=target.height; if(m.type==='rect')c.rect(m.x*w,m.y*h,m.w*w,m.h*h); else if(m.type==='ellipse')c.ellipse((m.x+m.w/2)*w,(m.y+m.h/2)*h,Math.abs(m.w*w/2),Math.abs(m.h*h/2),0,0,Math.PI*2); else if(m.points.length){c.moveTo(m.points[0].x*w,m.points[0].y*h);m.points.slice(1).forEach(p=>c.lineTo(p.x*w,p.y*h));c.closePath();} if(mode==='public'){c.fill();}else{c.stroke();}c.restore(); } }
-  async function buildPdf(mode){
-    const out=await PDFLib.PDFDocument.create(); out.setCreator('PDF黒塗り・ラスタライズツール'); out.setProducer('pdf-lib');
-    for(let i=1;i<=pdfDoc.numPages;i++){
-      setStatus(`${mode==='public'?'公開用':'起案用'}PDFを作成中… ${i} / ${pdfDoc.numPages}`); els.progress.value=Math.round((i-1)/pdfDoc.numPages*100);
-      const page=await pdfDoc.getPage(i); const baseVp=page.getViewport({scale:1}); const scale=settings.dpi/72; const vp=page.getViewport({scale});
-      const canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);const c=canvas.getContext('2d',{alpha:false});c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);
-      await page.render({canvasContext:c,viewport:vp,annotationMode:0}).promise; paintMarks(canvas,marks.get(i)||[],mode,baseVp.width);
-      const blob=await canvasBlob(canvas,'image/jpeg',.94); const img=await out.embedJpg(new Uint8Array(await blob.arrayBuffer())); const p=out.addPage([baseVp.width,baseVp.height]);p.drawImage(img,{x:0,y:0,width:baseVp.width,height:baseVp.height});
-      canvas.width=1;canvas.height=1; page.cleanup(); await new Promise(r=>setTimeout(r,0));
-    }
-    els.progress.value=100; return out.save({useObjectStreams:true});
+  /* =========================================================
+     範囲の描画操作
+     ========================================================= */
+  function pageMarks() {
+    if (!state.marks.has(state.currentPage)) state.marks.set(state.currentPage, []);
+    return state.marks.get(state.currentPage);
   }
-  function download(bytes,name){ const blob=new Blob([bytes],{type:'application/pdf'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000); }
-  async function generate(mode){ if(!pdfDoc||busy)return; try{setBusy(true);const bytes=await buildPdf(mode);download(bytes,mode==='public'?settings.publicFilename:settings.draftFilename);setStatus(`${mode==='public'?'公開用':'起案用'}PDFを作成しました。`);}catch(e){console.error(e);setStatus('PDFの作成に失敗しました。高DPIまたは大容量PDFの場合は、画質を下げて再試行してください。',true);}finally{setBusy(false);updateNav();} }
-  $('#downloadPublic').onclick=()=>generate('public'); $('#downloadDraft').onclick=()=>generate('draft');
-  window.addEventListener('error',e=>{ if(/pdf|worker|script/i.test(e.message||''))setStatus('ライブラリを読み込めませんでした。インターネット接続または組織の通信制限を確認してください。',true); });
+
+  function pointFromEvent(ev) {
+    const r = els.overlay.getBoundingClientRect();
+    return { x: clamp((ev.clientX - r.left) / r.width, 0, 1), y: clamp((ev.clientY - r.top) / r.height, 0, 1) };
+  }
+
+  function normalizedBox(a, b, type) {
+    return { type, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+  }
+
+  els.overlay.addEventListener("pointerdown", (ev) => {
+    if (!state.pdfDoc || state.busy) return;
+    state.drawing = true;
+    els.overlay.setPointerCapture(ev.pointerId);
+    state.start = pointFromEvent(ev);
+    state.working = state.activeTool === "freehand"
+      ? { type: "freehand", points: [state.start], closed: false }
+      : normalizedBox(state.start, state.start, state.activeTool);
+    redrawOverlay();
+  });
+
+  els.overlay.addEventListener("pointermove", (ev) => {
+    if (!state.drawing) return;
+    const p = pointFromEvent(ev);
+    if (state.activeTool === "freehand") {
+      const last = state.working.points.at(-1);
+      if (Math.hypot(p.x - last.x, p.y - last.y) > 0.002) state.working.points.push(p);
+    } else {
+      state.working = normalizedBox(state.start, p, state.activeTool);
+    }
+    redrawOverlay();
+  });
+
+  function finishDraw(ev) {
+    if (!state.drawing) return;
+    state.drawing = false;
+    try { els.overlay.releasePointerCapture(ev.pointerId); } catch (_) { /* 既に解放済み */ }
+    const mark = state.working;
+    state.working = null;
+    if (mark) {
+      if (mark.type === "freehand") mark.closed = true;
+      const valid = mark.type === "freehand" ? mark.points.length > 2 : (mark.w > 0.003 && mark.h > 0.003);
+      if (valid) pageMarks().push(mark);
+    }
+    redrawOverlay();
+  }
+  els.overlay.addEventListener("pointerup", finishDraw);
+  els.overlay.addEventListener("pointercancel", finishDraw);
+
+  function undo() {
+    if (!state.pdfDoc || state.busy) return;
+    if (pageMarks().pop()) redrawOverlay();
+  }
+
+  /* =========================================================
+     範囲データ（JSON）の保存・復元
+     ========================================================= */
+  const round = (value) => Math.round(value * 1e5) / 1e5;
+
+  function serializeMark(mark) {
+    if (mark.type === "freehand") {
+      return { type: "freehand", points: mark.points.map((p) => ({ x: round(p.x), y: round(p.y) })) };
+    }
+    return { type: mark.type, x: round(mark.x), y: round(mark.y), w: round(mark.w), h: round(mark.h) };
+  }
+
+  function saveMarks() {
+    if (!state.pdfDoc) return;
+    const pages = [...state.marks.entries()]
+      .filter(([, list]) => list.length)
+      .sort(([a], [b]) => a - b)
+      .map(([page, list]) => ({ page, marks: list.map(serializeMark) }));
+    const data = {
+      format: MARKS_FORMAT,
+      version: MARKS_VERSION,
+      savedAt: new Date().toISOString(),
+      note: "座標はページの幅・高さに対する比率（0～1、左上が原点）です。",
+      source: { fileName: state.originalName, pageCount: state.pdfDoc.numPages },
+      draftStyle: { ...settings.style },
+      pages
+    };
+    const json = JSON.stringify(data, null, 2);
+    downloadBlob(new Blob([json], { type: "application/json" }), `${baseName(state.originalName || "document")}_黒塗り範囲.json`);
+    setStatus(`黒塗り範囲（${totalMarkCount()}件）をJSONファイルに保存しました。`, "success");
+  }
+
+  /** JSONの図形を検証し、正しい形式に整えて返します。不正な場合は null。 */
+  function parseMark(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const num = (v) => (typeof v === "number" && Number.isFinite(v) ? clamp(v, 0, 1) : null);
+    if (raw.type === "rect" || raw.type === "ellipse") {
+      const [x, y, w, h] = [raw.x, raw.y, raw.w, raw.h].map(num);
+      if ([x, y, w, h].includes(null) || w <= 0 || h <= 0) return null;
+      return { type: raw.type, x, y, w: Math.min(w, 1 - x), h: Math.min(h, 1 - y) };
+    }
+    if (raw.type === "freehand" && Array.isArray(raw.points)) {
+      const points = raw.points.map((p) => ({ x: num(p?.x), y: num(p?.y) })).filter((p) => p.x !== null && p.y !== null);
+      return points.length > 2 ? { type: "freehand", points, closed: true } : null;
+    }
+    return null;
+  }
+
+  function parseStyle(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const style = { ...settings.style };
+    if (typeof raw.strokeEnabled === "boolean") style.strokeEnabled = raw.strokeEnabled;
+    if (typeof raw.fillEnabled === "boolean") style.fillEnabled = raw.fillEnabled;
+    if (isHexColor(raw.strokeColor)) style.strokeColor = raw.strokeColor;
+    if (isHexColor(raw.fillColor)) style.fillColor = raw.fillColor;
+    if (Number.isFinite(raw.strokeWidth)) style.strokeWidth = clamp(raw.strokeWidth, 0.5, 30);
+    if (Number.isFinite(raw.fillTransparency)) style.fillTransparency = clamp(raw.fillTransparency, 0, 95);
+    return (style.strokeEnabled || style.fillEnabled) ? style : null;
+  }
+
+  async function restoreMarks(file) {
+    if (!file || !state.pdfDoc) return;
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+    } catch (error) {
+      setStatus("JSONファイルとして読み込めませんでした。", "error");
+      return;
+    }
+    if (data?.format !== MARKS_FORMAT || !Array.isArray(data.pages)) {
+      setStatus("このツールで保存した黒塗り範囲のJSONファイルではありません。", "error");
+      return;
+    }
+    if (Number(data.version) > MARKS_VERSION) {
+      setStatus("新しいバージョンのツールで保存されたファイルのため、復元できません。", "error");
+      return;
+    }
+    if (totalMarkCount() && !confirm("現在の黒塗り範囲をすべて置き換えます。よろしいですか？")) return;
+
+    const numPages = state.pdfDoc.numPages;
+    const marks = new Map();
+    let restored = 0, skippedPages = 0, invalid = 0;
+    for (const entry of data.pages) {
+      const page = Number(entry?.page);
+      if (!Number.isInteger(page) || page < 1 || page > numPages) { skippedPages++; continue; }
+      const list = (Array.isArray(entry.marks) ? entry.marks : []).map(parseMark);
+      invalid += list.filter((m) => !m).length;
+      const valid = list.filter(Boolean);
+      if (valid.length) {
+        marks.set(page, [...(marks.get(page) || []), ...valid]);
+        restored += valid.length;
+      }
+    }
+    state.marks = marks;
+    const style = parseStyle(data.draftStyle);
+    if (style) settings.style = style;
+    redrawOverlay();
+
+    const notes = [];
+    if (data.source?.fileName && data.source.fileName !== state.originalName) notes.push(`保存時のファイル名（${data.source.fileName}）と現在のファイル名が異なります。`);
+    if (data.source?.pageCount && data.source.pageCount !== numPages) notes.push(`保存時のページ数（${data.source.pageCount}）と現在のページ数（${numPages}）が異なります。`);
+    if (skippedPages) notes.push(`存在しないページの範囲（${skippedPages}ページ分）は復元していません。`);
+    if (invalid) notes.push(`形式が正しくない範囲（${invalid}件）は復元していません。`);
+    setStatus(`黒塗り範囲を${restored}件復元しました。${notes.length ? "\n" + notes.join("") + "範囲が正しい位置にあるか確認してください。" : ""}`, notes.length ? "warning" : "success");
+  }
+
+  /* =========================================================
+     PDFの作成
+     ========================================================= */
+  function canvasToBlob(canvas, type = "image/jpeg", quality = 0.94) {
+    return new Promise((resolve, reject) => canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("画像変換に失敗しました。"))), type, quality));
+  }
+
+  async function buildPdf(mode) {
+    const label = mode === "public" ? "公開用" : "起案用";
+    const { pdfDoc } = state;
+    const out = await window.PDFLib.PDFDocument.create();
+    out.setCreator("PDF黒塗り・ラスタライズツール");
+    out.setProducer("pdf-lib");
+
+    for (let i = 1; i <= pdfDoc.numPages; i++) {
+      setStatus(`${label}PDFを作成中… ${i} / ${pdfDoc.numPages}`);
+      els.progress.value = Math.round((i - 1) / pdfDoc.numPages * 100);
+
+      const page = await pdfDoc.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: settings.dpi / 72 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const c = canvas.getContext("2d", { alpha: false });
+      c.fillStyle = "#ffffff";
+      c.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: c, viewport, annotationMode: 0 }).promise;
+
+      const list = state.marks.get(i) || [];
+      const pxPerPt = canvas.width / base.width;
+      if (mode === "public") paintPublic(c, list, canvas.width, canvas.height, pxPerPt);
+      else paintDraft(c, list, canvas.width, canvas.height, pxPerPt);
+
+      const blob = await canvasToBlob(canvas);
+      const image = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+      out.addPage([base.width, base.height]).drawImage(image, { x: 0, y: 0, width: base.width, height: base.height });
+
+      // メモリを早めに解放します。
+      canvas.width = canvas.height = 1;
+      page.cleanup();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    els.progress.value = 100;
+    return out.save({ useObjectStreams: true });
+  }
+
+  async function generate(mode) {
+    if (!state.pdfDoc || state.busy) return;
+    const label = mode === "public" ? "公開用" : "起案用";
+    if (!totalMarkCount() && !confirm("黒塗り範囲が1つもありません。このままPDFを作成しますか？")) return;
+    try {
+      setBusy(true);
+      const bytes = await buildPdf(mode);
+      downloadBlob(new Blob([bytes], { type: "application/pdf" }), mode === "public" ? settings.publicFilename : settings.draftFilename);
+      setStatus(`${label}PDFを作成しました。`, "success");
+    } catch (error) {
+      console.error(error);
+      setStatus("PDFの作成に失敗しました。高DPIまたは大容量PDFの場合は、設定で画質を下げて再試行してください。", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /* =========================================================
+     設定ダイアログ
+     ========================================================= */
+  const form = {
+    strokeEnabled: $("#strokeEnabled"),
+    strokeColor: $("#strokeColor"),
+    strokeWidth: $("#strokeWidth"),
+    fillEnabled: $("#fillEnabled"),
+    fillColor: $("#fillColor"),
+    fillTransparency: $("#fillTransparency"),
+    fillTransparencyValue: $("#fillTransparencyValue"),
+    publicFilename: $("#publicFilename"),
+    draftFilename: $("#draftFilename"),
+    dpi: $("#dpi")
+  };
+
+  function syncDialogState() {
+    form.strokeColor.disabled = form.strokeWidth.disabled = !form.strokeEnabled.checked;
+    form.fillColor.disabled = form.fillTransparency.disabled = !form.fillEnabled.checked;
+    form.fillTransparencyValue.value = `${form.fillTransparency.value}%`;
+    els.styleError.textContent = "";
+  }
+
+  function openSettings() {
+    const s = settings.style;
+    form.strokeEnabled.checked = s.strokeEnabled;
+    form.strokeColor.value = s.strokeColor;
+    form.strokeWidth.value = s.strokeWidth;
+    form.fillEnabled.checked = s.fillEnabled;
+    form.fillColor.value = s.fillColor;
+    form.fillTransparency.value = s.fillTransparency;
+    form.publicFilename.value = settings.publicFilename;
+    form.draftFilename.value = settings.draftFilename;
+    form.dpi.value = String(settings.dpi);
+    syncDialogState();
+    els.dialog.showModal();
+  }
+
+  els.form.addEventListener("input", syncDialogState);
+  els.form.addEventListener("submit", (ev) => {
+    if (ev.submitter?.value !== "apply") return;
+    if (!form.strokeEnabled.checked && !form.fillEnabled.checked) {
+      ev.preventDefault();
+      els.styleError.textContent = "「枠線を表示する」と「半透明で塗りつぶす」の少なくとも一方を選択してください。";
+      form.strokeEnabled.focus();
+      return;
+    }
+    const base = baseName(state.originalName || "document");
+    settings.style = {
+      strokeEnabled: form.strokeEnabled.checked,
+      strokeColor: form.strokeColor.value,
+      strokeWidth: clamp(Number(form.strokeWidth.value) || 3, 0.5, 30),
+      fillEnabled: form.fillEnabled.checked,
+      fillColor: form.fillColor.value,
+      fillTransparency: clamp(Number(form.fillTransparency.value), 0, 95)
+    };
+    settings.dpi = clamp(Number(form.dpi.value) || 300, 72, 600);
+    settings.publicFilename = safeFileName(form.publicFilename.value, `${base}_公開用`, ".pdf");
+    settings.draftFilename = safeFileName(form.draftFilename.value, `${base}_起案用`, ".pdf");
+    redrawOverlay();
+    setStatus("設定を適用しました。", "success");
+  });
+
+  /* =========================================================
+     イベント登録
+     ========================================================= */
+  $("#firstPage").addEventListener("click", () => goToPage(1));
+  $("#prevPage").addEventListener("click", () => goToPage(state.currentPage - 1));
+  $("#nextPage").addEventListener("click", () => goToPage(state.currentPage + 1));
+  $("#lastPage").addEventListener("click", () => goToPage(state.pdfDoc?.numPages || 1));
+  els.page.addEventListener("change", () => goToPage(els.page.value));
+
+  document.querySelectorAll(".tool").forEach((btn) => btn.addEventListener("click", () => {
+    state.activeTool = btn.dataset.tool;
+    document.querySelectorAll(".tool").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    setStatus(`範囲の形を「${TOOL_LABEL[state.activeTool]}」にしました。`);
+  }));
+  $("#undo").addEventListener("click", undo);
+  $("#clearPage").addEventListener("click", () => {
+    if (!pageMarks().length || !confirm(`${state.currentPage}ページの黒塗り範囲をすべて削除しますか？`)) return;
+    state.marks.set(state.currentPage, []);
+    redrawOverlay();
+  });
+
+  $("#saveMarks").addEventListener("click", saveMarks);
+  $("#loadMarks").addEventListener("click", () => els.marksInput.click());
+  els.marksInput.addEventListener("change", async () => {
+    await restoreMarks(els.marksInput.files[0]);
+    els.marksInput.value = "";
+  });
+
+  $("#openSettings").addEventListener("click", openSettings);
+  $("#openAnother").addEventListener("click", resetToInitial);
+  $("#downloadPublic").addEventListener("click", () => generate("public"));
+  $("#downloadDraft").addEventListener("click", () => generate("draft"));
+
+  els.select.addEventListener("click", () => els.file.click());
+  els.file.addEventListener("change", () => loadFile(els.file.files[0]));
+  ["dragenter", "dragover"].forEach((type) => els.drop.addEventListener(type, (e) => { e.preventDefault(); els.drop.classList.add("is-dragover"); }));
+  ["dragleave", "drop"].forEach((type) => els.drop.addEventListener(type, (e) => { e.preventDefault(); els.drop.classList.remove("is-dragover"); }));
+  els.drop.addEventListener("drop", (e) => loadFile(e.dataTransfer.files[0]));
+
+  document.addEventListener("keydown", (e) => {
+    const editing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !editing && !els.dialog.open) {
+      e.preventDefault();
+      undo();
+    }
+  });
+
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (state.pdfDoc && !state.busy) renderPage(); }, 200);
+  });
+
+  librariesReady.catch((error) => {
+    setStatus(`${error.message} インターネット接続、組織の通信制限、または lib フォルダのファイルを確認してください。`, "error");
+  });
 })();
 </script>
 </body>
