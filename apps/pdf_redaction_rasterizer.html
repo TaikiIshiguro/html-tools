@@ -224,8 +224,8 @@
     <div class="toolbar" role="toolbar" aria-label="編集と出力">
       <div class="toolbar__group" role="group" aria-label="範囲の形">
         <span class="toolbar__label" aria-hidden="true">形</span>
-        <button class="btn btn--secondary btn--sm tool" data-tool="rect" type="button" aria-pressed="true">□ 長方形</button>
-        <button class="btn btn--secondary btn--sm tool" data-tool="ellipse" type="button" aria-pressed="false">○ 楕円</button>
+        <button class="btn btn--secondary btn--sm tool" data-tool="rect" type="button" aria-pressed="true" title="Shiftキーを押しながらドラッグすると正方形">□ 長方形</button>
+        <button class="btn btn--secondary btn--sm tool" data-tool="ellipse" type="button" aria-pressed="false" title="Shiftキーを押しながらドラッグすると正円">○ 楕円</button>
         <button class="btn btn--secondary btn--sm tool" data-tool="freehand" type="button" aria-pressed="false">✎ フリーハンド</button>
       </div>
       <div class="toolbar__group" role="group" aria-label="編集">
@@ -460,6 +460,8 @@
     drawing: false,
     start: null,
     working: null,        // 描画中の図形
+    lastPoint: null,      // 描画中の最後のポインター位置
+    shiftKey: false,      // 描画中にShiftキーが押されているか（正方形・正円）
     busy: false,
     marks: new Map()      // ページ番号 → 図形の配列（座標はページに対する0～1の比率）
   };
@@ -634,7 +636,7 @@
       els.count.textContent = `/ ${pdfDoc.numPages}`;
       els.page.max = pdfDoc.numPages;
       await renderPage();
-      setStatus("読み込みました。非公開にする範囲をドラッグして囲んでください。", "success");
+      setStatus("読み込みました。非公開にする範囲をドラッグして囲んでください（Shiftキーを押しながらで正方形・正円）。", "success");
     } catch (error) {
       console.error(error);
       setStatus(/読み込めませんでした/.test(error.message)
@@ -721,11 +723,38 @@
     return { type, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
   }
 
+  /**
+   * 正方形・正円用に、終点を始点からの縦横の長さが等しくなる位置へ補正します。
+   * 座標はページに対する比率のため、実際の長さ（ピクセル）で比べ、長い方の辺に合わせます。
+   * ページの外にはみ出す場合は、はみ出さない最大の大きさにします。
+   */
+  function constrainToSquare(start, p) {
+    const { width: w, height: h } = els.overlay;
+    const dx = (p.x - start.x) * w;
+    const dy = (p.y - start.y) * h;
+    const sx = dx < 0 ? -1 : 1;
+    const sy = dy < 0 ? -1 : 1;
+    const roomX = (sx < 0 ? start.x : 1 - start.x) * w;
+    const roomY = (sy < 0 ? start.y : 1 - start.y) * h;
+    const side = Math.min(Math.max(Math.abs(dx), Math.abs(dy)), roomX, roomY);
+    return { x: start.x + sx * side / w, y: start.y + sy * side / h };
+  }
+
+  /** 描画中の長方形・楕円を、最後のポインター位置とShiftキーの状態から作り直します。 */
+  function updateWorkingBox() {
+    if (!state.drawing || state.activeTool === "freehand" || !state.lastPoint) return;
+    const end = state.shiftKey ? constrainToSquare(state.start, state.lastPoint) : state.lastPoint;
+    state.working = normalizedBox(state.start, end, state.activeTool);
+    redrawOverlay();
+  }
+
   els.overlay.addEventListener("pointerdown", (ev) => {
     if (!state.pdfDoc || state.busy) return;
     state.drawing = true;
     els.overlay.setPointerCapture(ev.pointerId);
     state.start = pointFromEvent(ev);
+    state.lastPoint = state.start;
+    state.shiftKey = ev.shiftKey;
     state.working = state.activeTool === "freehand"
       ? { type: "freehand", points: [state.start], closed: false }
       : normalizedBox(state.start, state.start, state.activeTool);
@@ -738,11 +767,20 @@
     if (state.activeTool === "freehand") {
       const last = state.working.points.at(-1);
       if (Math.hypot(p.x - last.x, p.y - last.y) > 0.002) state.working.points.push(p);
+      redrawOverlay();
     } else {
-      state.working = normalizedBox(state.start, p, state.activeTool);
+      state.lastPoint = p;
+      state.shiftKey = ev.shiftKey;
+      updateWorkingBox();
     }
-    redrawOverlay();
   });
+
+  // ドラッグ中にShiftキーを押した・離したときも、マウスを動かさずに形を切り替えます。
+  ["keydown", "keyup"].forEach((type) => document.addEventListener(type, (ev) => {
+    if (ev.key !== "Shift" || !state.drawing) return;
+    state.shiftKey = type === "keydown";
+    updateWorkingBox();
+  }));
 
   function finishDraw(ev) {
     if (!state.drawing) return;
