@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="JSONを展開表・階層表・ツリーに変換して表示し、CSVやテキストで保存できるツールです。">
+  <meta name="description" content="JSONを表（レコードごとに1行・子表に分割）やツリーで確認し、CSVで保存できるツールです。">
   <title>JSONビューワー</title>
   <style>
     /* =========================================================
@@ -58,7 +58,6 @@
       --color-type-boolean: #0017c1;  /* blue-900 */
       --color-type-null: #4d4d4d;     /* solid-gray-700 */
       --color-type-empty: #4d4d4d;
-      --color-type-omitted: #666666;
     }
 
     /* ---------- 基本 ---------- */
@@ -161,37 +160,61 @@
     .placeholder { padding: 3rem 1rem; text-align: center; color: var(--color-text-secondary); }
     .footer-note { margin: 0.75rem 0 0; color: var(--color-text-secondary); font-size: 0.875rem; }
 
+
     /* 表 */
     table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; }
     th, td {
       max-width: var(--cell-width, 320px); padding: 0.375rem 0.5rem; text-align: left; vertical-align: top; word-break: break-word;
       border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);
     }
+    td { white-space: pre-wrap; }
     th { position: sticky; top: 0; z-index: 3; white-space: nowrap; background: var(--color-blue-50); border-bottom: 2px solid var(--color-gray-536); }
-    th:first-child, td:first-child { position: sticky; left: 0; z-index: 2; background: var(--color-gray-50); }
+    th.col-meta, td.col-meta { color: var(--color-text-secondary); background: var(--color-gray-50); font-variant-numeric: tabular-nums; text-align: right; }
+    th:first-child, td:first-child { position: sticky; left: 0; z-index: 2; }
     th:first-child { z-index: 4; }
-    .row-number { min-width: 4rem; text-align: right; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
     tr:hover td { background: var(--color-yellow-100); }
-    tr:hover td:first-child { background: var(--color-yellow-200); }
-    .nowrap td { white-space: nowrap; max-width: none; }
-    .cell { display: flex; gap: 0.375rem; align-items: flex-start; }
-    .type-label { margin-top: 0.125rem; padding: 0 0.25rem; font-size: 0.75rem; line-height: 1.4; white-space: nowrap; border: 1px solid currentColor; border-radius: var(--border-radius-4); }
-    .type-string, .tree-string { color: var(--color-type-string); }
-    .type-number, .tree-number { color: var(--color-type-number); }
-    .type-boolean, .tree-boolean { color: var(--color-type-boolean); }
-    .type-null, .tree-null { color: var(--color-type-null); font-style: italic; }
-    .type-empty, .tree-empty { color: var(--color-type-empty); font-style: italic; }
-    .type-omitted { color: var(--color-type-omitted); font-style: italic; }
+    tr:hover td.col-meta { background: var(--color-yellow-200); }
+    .nowrap td { white-space: pre; max-width: none; }
+    .sort-btn {
+      display: inline-flex; gap: 0.25rem; align-items: center; width: 100%; padding: 0; text-align: left;
+      font-weight: 700; color: var(--color-gray-900); background: transparent; border: 0; cursor: pointer;
+    }
+    .sort-btn:hover { color: var(--color-blue-1000); text-decoration: underline; text-underline-offset: 3px; }
+    .sort-mark { color: var(--color-blue-900); font-size: 0.75rem; }
+    .kv-key { font-weight: 700; background: var(--color-blue-50); white-space: nowrap; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .v-string { color: var(--color-type-string); }
+    .v-number { color: var(--color-type-number); }
+    .v-boolean { color: var(--color-type-boolean); }
+    .v-null, .v-empty { color: var(--color-type-null); font-style: italic; }
+    .v-array { color: var(--color-type-string); }
+    .child-link {
+      padding: 0; font-weight: 700; color: var(--color-blue-900); background: transparent; border: 0; white-space: nowrap; text-align: left;
+      text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+    }
+    .child-link:hover { color: var(--color-blue-1000); text-decoration-thickness: 3px; }
+    .more-rows { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.75rem; position: sticky; left: 0; }
     .highlight { padding: 0 0.05rem; color: var(--color-gray-900); background: var(--color-yellow-200); }
+    .filter-chip { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+    .legend { margin: 0.5rem 0 0; color: var(--color-text-secondary); font-size: 0.875rem; }
 
     /* ツリー */
-    .tree { min-width: max-content; margin: 0; padding: 0.75rem; font-family: var(--font-family-mono); white-space: pre-wrap; }
-    .tree.nowrap { white-space: pre; }
-    .tree-line { display: block; min-height: 1.5em; }
-    .tree-toggle { margin: 0 0.125rem 0 0; padding: 0 0.25rem; font-family: var(--font-family-mono); color: var(--color-blue-900); background: transparent; border: 0; border-radius: var(--border-radius-4); cursor: pointer; }
-    .tree-toggle:hover { background: var(--color-blue-50); }
-    .tree-label { font-weight: 700; }
-    .tree-children.is-collapsed { display: none; }
+    .tree, .tree ul { margin: 0; padding: 0; list-style: none; }
+    .tree { padding: 0.5rem 0.75rem; font-family: var(--font-family-mono); font-size: 0.875rem; }
+    .tree ul { margin-left: 0.6rem; padding-left: 0.9rem; border-left: 1px solid var(--color-gray-300); }
+    .tree-row {
+      display: flex; gap: 0.25rem; align-items: flex-start; width: 100%; min-height: 1.75rem; padding: 0.125rem 0.375rem;
+      text-align: left; font: inherit; color: var(--color-text); background: transparent; border: 0; border-radius: var(--border-radius-4); cursor: pointer;
+    }
+    .tree-row:hover { background: var(--color-blue-50); }
+    .tree-row[aria-current="true"] { background: var(--color-blue-100); box-shadow: inset 3px 0 0 var(--color-blue-900); }
+    .tree.nowrap .tree-row { white-space: pre; width: max-content; min-width: 100%; }
+    .tree:not(.nowrap) .tree-text { white-space: pre-wrap; word-break: break-word; }
+    .tree-caret { flex: none; width: 1.25em; color: var(--color-blue-900); }
+    .tree-key { font-weight: 700; }
+    .tree-summary { color: var(--color-text-secondary); }
+    .path-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; font-size: 0.875rem; }
+    .path-bar code { padding: 0.125rem 0.375rem; font-family: var(--font-family-mono); background: var(--color-gray-50); border: 1px solid var(--color-border); border-radius: var(--border-radius-4); word-break: break-all; }
 
     @media (max-width: 700px) {
       .container { padding: 0.75rem; }
@@ -205,7 +228,7 @@
 <header class="app-header">
   <div class="container">
     <h1>JSONビューワー</h1>
-    <p class="subtitle">JSONを表やツリー形式に変換します。データは外部に送信しません。</p>
+    <p class="subtitle">JSONを表やツリーにして確認し、CSVで保存できます。データは外部に送信しません。</p>
   </div>
 </header>
 
@@ -221,16 +244,15 @@
     </div>
     <div id="dropZone" class="drop-zone">.json ファイルをここへドラッグ＆ドロップ</div>
     <label class="field-label" for="jsonInput">JSON入力欄</label>
-    <textarea id="jsonInput" class="textarea" spellcheck="false" placeholder='例：{"部署":"総務課","職員":[{"氏名":"田中","資格":["基本情報","応用情報"]}]}'></textarea>
+    <textarea id="jsonInput" class="textarea" spellcheck="false" aria-describedby="inputHint" placeholder='例：{"部署":"総務課","職員":[{"氏名":"田中","資格":["基本情報","応用情報"]}]}'></textarea>
+    <p id="inputHint" class="legend">ファイルの読み込み・貼り付け時は自動で解析します。手入力した場合は「JSONを解析」または Ctrl + Enter を押してください。</p>
     <div id="message" class="notice" role="status" aria-live="polite" hidden></div>
   </section>
 
   <section class="panel" aria-labelledby="view-title">
     <h2 id="view-title">2. 表示・エクスポート</h2>
     <div class="tabs" role="tablist" aria-label="表示形式">
-      <button class="tab" role="tab" id="tab-flat" data-view="flat" aria-selected="true" aria-controls="output" type="button">展開表</button>
-      <button class="tab" role="tab" id="tab-hierRepeat" data-view="hierRepeat" aria-selected="false" aria-controls="output" tabindex="-1" type="button">階層表（繰り返しあり）</button>
-      <button class="tab" role="tab" id="tab-hierCompact" data-view="hierCompact" aria-selected="false" aria-controls="output" tabindex="-1" type="button">階層表（繰り返しなし）</button>
+      <button class="tab" role="tab" id="tab-table" data-view="table" aria-selected="true" aria-controls="output" type="button">表</button>
       <button class="tab" role="tab" id="tab-tree" data-view="tree" aria-selected="false" aria-controls="output" tabindex="-1" type="button">ツリー</button>
     </div>
     <div class="toolbar">
@@ -238,27 +260,46 @@
         <label class="field-label" for="searchInput">検索</label>
         <input id="searchInput" class="input" type="search" placeholder="項目名または値を検索">
         <button id="wrapButton" class="btn btn--secondary btn--sm" type="button" aria-pressed="true">折り返し</button>
-        <label class="field-label" for="widthSelect">列幅</label>
-        <select id="widthSelect" class="select">
-          <option value="narrow">狭い</option>
-          <option value="standard" selected>標準</option>
-          <option value="wide">広い</option>
-          <option value="auto">自動</option>
-        </select>
+        <span class="toolbar-group" data-for="table">
+          <label class="field-label" for="widthSelect">列幅</label>
+          <select id="widthSelect" class="select">
+            <option value="narrow">狭い</option>
+            <option value="standard" selected>標準</option>
+            <option value="wide">広い</option>
+            <option value="auto">自動</option>
+          </select>
+          <label class="field-label" for="joinSelect">配列の区切り</label>
+          <select id="joinSelect" class="select">
+            <option value="comma" selected>カンマ（, ）</option>
+            <option value="newline">改行</option>
+            <option value="json">JSON形式</option>
+          </select>
+        </span>
+        <span class="toolbar-group" data-for="tree" hidden>
+          <label class="field-label" for="depthSelect">開く階層</label>
+          <select id="depthSelect" class="select">
+            <option value="1">1階層</option>
+            <option value="2" selected>2階層</option>
+            <option value="3">3階層</option>
+            <option value="5">5階層</option>
+            <option value="all">すべて</option>
+          </select>
+        </span>
       </div>
       <div class="toolbar-group">
-        <button id="copyButton" class="btn btn--secondary" type="button">現在のビューをコピー</button>
-        <button id="downloadButton" class="btn btn--primary" type="button">現在のビューを保存</button>
-        <button id="downloadAllButton" class="btn btn--secondary" type="button" hidden>全表を個別保存</button>
+        <button id="copyButton" class="btn btn--secondary" type="button">コピー</button>
+        <button id="downloadButton" class="btn btn--primary" type="button">保存</button>
+        <button id="downloadAllButton" class="btn btn--secondary" type="button" hidden>全表をCSV保存</button>
       </div>
     </div>
-    <div id="productControls" class="notice notice--warning" aria-live="polite" hidden></div>
-    <div id="subtabs" class="subtabs" role="group" aria-label="分割された表"></div>
-    <div id="status" class="status" aria-live="polite">JSONを入力して「JSONを解析」を押してください。</div>
-    <div id="output" class="output-wrap" role="tabpanel" aria-labelledby="tab-flat" tabindex="0">
+    <div id="subtabs" class="subtabs" role="group" aria-label="表の選択"></div>
+    <div id="filterChip" class="filter-chip" hidden></div>
+    <div id="pathBar" class="path-bar" hidden></div>
+    <div id="status" class="status" aria-live="polite">JSONを入力してください。</div>
+    <div id="output" class="output-wrap" role="tabpanel" aria-labelledby="tab-table" tabindex="0">
       <div class="placeholder">解析結果がここに表示されます。</div>
     </div>
-    <p class="footer-note">大量データは端末性能により表示に時間がかかります。検索は現在表示中の表またはツリーに適用されます。</p>
+    <p id="legend" class="legend">表は「1要素＝1行」で作ります。入れ子のオブジェクトは「親.子」の列に展開し、オブジェクトを含む配列は別の表（子表）に分けて「親表の行番号」で対応付けます。1行だけの表は「項目・値」の縦向きで表示・保存します。列名を押すと並べ替えます。</p>
   </section>
 </main>
 
@@ -267,68 +308,82 @@
 (() => {
   /* =========================================================
      状態・定数
-     元のJSONと表示用データを分離して保持します。
      ========================================================= */
-  const state = { source: null, view: "flat", wrap: true, width: "standard", search: "", mode: "split", tables: [], activeTable: 0, metrics: null };
+  const state = {
+    source: undefined, view: "table", wrap: true, width: "standard", join: "comma", search: "",
+    tables: [], activeTable: 0, sort: null, limit: 0, parentFilter: null,
+    treeDepth: 2, treeOverrides: new Map(), treeSelected: null
+  };
   const el = (id) => document.getElementById(id);
   const ui = {
-    input: el("jsonInput"),
-    file: el("fileInput"),
-    message: el("message"),
-    output: el("output"),
-    status: el("status"),
-    subtabs: el("subtabs"),
-    product: el("productControls"),
-    search: el("searchInput"),
-    wrap: el("wrapButton"),
-    width: el("widthSelect"),
-    downloadAll: el("downloadAllButton")
+    input: el("jsonInput"), file: el("fileInput"), message: el("message"), output: el("output"),
+    status: el("status"), subtabs: el("subtabs"), filterChip: el("filterChip"), pathBar: el("pathBar"),
+    search: el("searchInput"), wrap: el("wrapButton"), width: el("widthSelect"), join: el("joinSelect"),
+    depth: el("depthSelect"), copy: el("copyButton"), download: el("downloadButton"),
+    downloadAll: el("downloadAllButton"), legend: el("legend")
   };
   const tabs = [...document.querySelectorAll(".tab")];
   const COLUMN_WIDTHS = { narrow: "220px", standard: "320px", wide: "480px", auto: "none" };
-  const VIEW_NAMES = { flat: "展開表", hierRepeat: "階層表_繰り返しあり", hierCompact: "階層表_繰り返しなし", tree: "ツリー" };
-  const PLACEHOLDER_TEXT = "解析結果がここに表示されます。";
-  const INITIAL_STATUS = "JSONを入力して「JSONを解析」を押してください。";
+  const PAGE_SIZE = 500;
+  const TREE_MATCH_LIMIT = 2000;
+  const ROOT_NAME = "ルート";
+  const META = { no: "行番号", parent: "親表の行番号", index: "配列内の順番" };
   const SAMPLE = {
     部署: "総務課",
-    職員: [
-      { 氏名: "田中", 在職: true, 資格: ["基本情報", "応用情報"], 備考: "" },
-      { 氏名: "佐藤", 在職: false, 資格: ["ITパスポート"], 備考: null }
-    ],
+    所在地: { 都道府県: "東京都", 市区町村: "千代田区" },
     事業: ["庁内DX", "文書管理"],
-    空配列: [],
-    空オブジェクト: {}
+    職員: [
+      { 氏名: "田中", 在職: true, 年次: 12, 資格: ["基本情報", "応用情報"], 備考: "", 経歴: [{ 年度: 2015, 所属: "企画課" }, { 年度: 2020, 所属: "総務課" }] },
+      { 氏名: "佐藤", 在職: false, 年次: 3, 資格: [], 備考: null, 経歴: [{ 年度: 2022, 所属: "総務課" }] },
+      { 氏名: "鈴木", 在職: true, 資格: ["ITパスポート"], 内線: "1234" }
+    ]
   };
 
   /* =========================================================
      値の判定・表示
      ========================================================= */
-  function valueType(value) {
-    if (value === null) return "null";
-    if (Array.isArray(value)) return "array";
-    return typeof value === "object" ? "object" : typeof value;
-  }
-  const isContainer = (value) => value !== null && typeof value === "object";
-  /** 空配列・空オブジェクトかどうか */
-  const isEmptyContainer = (value) => isContainer(value) && (Array.isArray(value) ? value.length === 0 : Object.keys(value).length === 0);
-  /** 配列・オブジェクトの子要素を [ラベル, 値] の配列で返します（配列は1始まりの番号）。 */
-  const entriesOf = (value) => (Array.isArray(value) ? value.map((v, i) => [String(i + 1), v]) : Object.entries(value));
+  const isContainer = (v) => v !== null && typeof v === "object";
+  const isEmptyContainer = (v) => isContainer(v) && (Array.isArray(v) ? v.length === 0 : Object.keys(v).length === 0);
+  const isNonEmptyContainer = (v) => isContainer(v) && !isEmptyContainer(v);
+  const MISSING = Symbol("missing");
+  const valueType = (v) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v);
 
-  function displayValue(value) {
-    const t = valueType(value);
-    if (t === "null") return "null";
-    if (t === "string" && value === "") return "空文字";
-    if (t === "array" && value.length === 0) return "空配列 []";
-    if (t === "object" && Object.keys(value).length === 0) return "空オブジェクト {}";
-    return String(value);
+  /** 文字・数値など（配列・オブジェクト以外）の表示用文字列 */
+  function scalarText(v) {
+    if (v === null) return "null";
+    if (v === "") return "（空文字）";
+    return String(v);
   }
 
-  function typeLabel(value) {
-    const t = valueType(value);
-    return { string: value === "" ? "空" : "文字", number: "数値", boolean: "真偽", null: "null", array: "配列", object: "物" }[t] || t;
+  /** 表のセル値を表示用の文字列にします。 */
+  function cellText(v) {
+    if (v === MISSING || v === undefined) return "";
+    if (v && v.childRef) return `${v.childRef}（${v.count}件）`;
+    if (Array.isArray(v)) {
+      if (v.length === 0) return "[]";
+      if (state.join === "json") return JSON.stringify(v);
+      const parts = v.map((x) => (x === null ? "null" : String(x)));
+      return parts.join(state.join === "newline" ? "\n" : ", ");
+    }
+    if (isContainer(v)) return "{}";
+    return scalarText(v);
   }
 
-  const makeCell = (value, omitted = false) => ({ value, type: omitted ? "omitted" : valueType(value), omitted });
+  /** CSV/TSV用の文字列。null・項目なしは空欄にします。 */
+  function exportText(v) {
+    if (v === MISSING || v === undefined || v === null) return "";
+    if (v && v.childRef) return `${v.childRef}（${v.count}件）`;
+    if (Array.isArray(v) || isContainer(v)) return isEmptyContainer(v) ? "" : cellText(v);
+    return String(v);
+  }
+
+  function cellClass(v) {
+    if (v === MISSING || v === undefined) return "";
+    if (v && v.childRef) return "";
+    if (v === "") return "v-empty";
+    if (Array.isArray(v) || isContainer(v)) return isEmptyContainer(v) ? "v-empty" : "v-array";
+    return `v-${valueType(v)}`;
+  }
 
   /* =========================================================
      メッセージ
@@ -338,157 +393,88 @@
     ui.message.className = `notice notice--${type}`;
     ui.message.hidden = false;
   }
-
-  function clearMessage() {
-    ui.message.textContent = "";
-    ui.message.hidden = true;
-  }
+  function clearMessage() { ui.message.textContent = ""; ui.message.hidden = true; }
 
   /** 解析エラーから、可能な範囲で行・列の位置を示します。 */
   function explainParseError(error, text) {
     let msg = `JSONとして解析できません。\n${error.message}`;
-    const match = error.message.match(/position\s+(\d+)/i);
-    if (match) {
-      const pos = Number(match[1]);
+    let pos = null;
+    const posMatch = error.message.match(/position\s+(\d+)/i);
+    const lcMatch = error.message.match(/line\s+(\d+)\s+column\s+(\d+)/i);
+    if (posMatch) pos = Number(posMatch[1]);
+    let line, column;
+    if (lcMatch) { line = Number(lcMatch[1]); column = Number(lcMatch[2]); }
+    else if (pos !== null) {
       const before = text.slice(0, pos);
-      const line = before.split("\n").length;
-      const column = pos - before.lastIndexOf("\n");
+      line = before.split("\n").length;
+      column = pos - before.lastIndexOf("\n");
+    }
+    if (line) {
       msg += `\n位置：${line}行 ${column}列付近`;
       const lineText = text.split("\n")[line - 1];
-      if (lineText) msg += `\n${lineText}\n${" ".repeat(Math.max(0, column - 1))}↑`;
+      if (lineText && lineText.length < 300) msg += `\n${lineText}\n${" ".repeat(Math.max(0, column - 1))}↑`;
     }
     return msg;
   }
 
   /* =========================================================
-     解析・表データの生成
+     表データの生成（正規化）
+     - 配列の各要素を1行にします。
+     - 入れ子のオブジェクトは「親.子」の列に展開します。
+     - 文字・数値だけの配列は1セルにまとめます。
+     - オブジェクト・配列を含む配列は子表に分け、親表の行番号で対応付けます。
      ========================================================= */
-  /** 深さ・ノード数と、複数の独立配列を持つ箇所（直積になる箇所）を調べます。 */
-  function inspectJson(root) {
-    let nodes = 0, maxDepth = 0;
-    const productPoints = [];
-    const walk = (value, depth, path) => {
-      nodes++;
-      maxDepth = Math.max(maxDepth, depth);
-      if (!isContainer(value)) return;
-      if (!Array.isArray(value)) {
-        const arrays = Object.entries(value).filter(([, v]) => Array.isArray(v) && v.length);
-        if (arrays.length > 1) {
-          productPoints.push({ path: path || "ルート", keys: arrays.map(([k]) => k), count: arrays.reduce((n, [, v]) => n * v.length, 1) });
-        }
-      }
-      Object.entries(value).forEach(([k, v]) => walk(v, depth + 1, path ? `${path}.${k}` : k));
+  function buildTables(root) {
+    const tables = new Map();
+    const getTable = (name, parent) => {
+      if (!tables.has(name)) tables.set(name, { name, parent, columns: [], columnSet: new Set(), rows: [], childNames: new Set() });
+      return tables.get(name);
     };
-    walk(root, 0, "");
-    return { nodes, maxDepth, productPoints };
-  }
+    const addColumn = (table, col) => {
+      if (!table.columnSet.has(col)) { table.columnSet.add(col); table.columns.push(col); }
+    };
 
-  /** 複数の独立配列がある最初の箇所で、配列ごとに別表に分割します。 */
-  function buildSplitRoots(root) {
-    const first = inspectJson(root).productPoints[0];
-    if (!first) return [{ name: "全体", data: root }];
-    let target = root;
-    if (first.path !== "ルート") for (const part of first.path.split(".")) target = target?.[part];
-    if (!target || typeof target !== "object" || Array.isArray(target)) return [{ name: "全体", data: root }];
-    const scalarContext = {};
-    for (const [k, v] of Object.entries(target)) if (!Array.isArray(v)) scalarContext[k] = v;
-    return first.keys.map((key) => ({ name: key, data: { ...scalarContext, [key]: target[key] } }));
-  }
-
-  /** 展開表用に、配列を直積展開しながら行を作ります。 */
-  function flattenValue(value, path = "") {
-    if (!isContainer(value) || isEmptyContainer(value)) return [{ [path || "値"]: makeCell(value) }];
-    if (Array.isArray(value)) return value.flatMap((item) => flattenValue(item, path));
-    let rows = [{}];
-    for (const [key, child] of Object.entries(value)) {
-      const childRows = flattenValue(child, path ? `${path}.${key}` : key);
-      const combined = [];
-      for (const left of rows) for (const right of childRows) combined.push({ ...left, ...right });
-      rows = combined;
-    }
-    return rows.length ? rows : [{ [path || "値"]: makeCell(value) }];
-  }
-
-  function rowsToTable(rows, name = "全体") {
-    const columns = [];
-    for (const row of rows) for (const key of Object.keys(row)) if (!columns.includes(key)) columns.push(key);
-    return { name, columns, rows: rows.map((row) => Object.fromEntries(columns.map((c) => [c, row[c] ?? makeCell("")]))) };
-  }
-
-  const makeFlatTable = (root, name) => rowsToTable(flattenValue(root), name);
-
-  /** 葉までの経路を抽出します。各経路は祖先ノードと葉ノードの配列です。 */
-  function collectLeafPaths(value, label = "ルート", ancestors = [], out = []) {
-    if (!isContainer(value) || isEmptyContainer(value)) {
-      out.push([...ancestors, { label, value, type: valueType(value) }]);
-      return out;
-    }
-    if (Array.isArray(value)) {
-      value.forEach((item, index) => collectLeafPaths(item, `${label}[${index + 1}]`, ancestors, out));
-      return out;
-    }
-    for (const [key, child] of Object.entries(value)) {
-      if (isContainer(child) && !isEmptyContainer(child)) collectLeafPaths(child, key, [...ancestors, { label: key, value: null, branch: true }], out);
-      else out.push([...ancestors, { label: key, value: child, type: valueType(child) }]);
-    }
-    return out;
-  }
-
-  /** 階層表を作ります。各セルは「項目名：値」で関係を保持します。compact が真なら直前行と同じ親項目を省略します。 */
-  function makeHierarchyTable(root, name, compact) {
-    const paths = collectLeafPaths(root);
-    const depth = Math.max(1, ...paths.map((p) => p.length));
-    const columns = Array.from({ length: depth }, (_, i) => `第${i + 1}階層`);
-    const signatureOf = (node) => `${node.label}|${node.branch ? "branch" : JSON.stringify(node.value)}`;
-    let previous = [];
-    const rows = paths.map((path) => {
-      const row = {};
-      let changed = false;
-      for (let i = 0; i < depth; i++) {
-        const node = path[i];
-        if (!node) { row[columns[i]] = makeCell(""); continue; }
-        const text = node.branch ? node.label : `${node.label}：${displayValue(node.value)}`;
-        if (compact && !changed && previous[i] === signatureOf(node)) {
-          row[columns[i]] = makeCell("（繰り返し省略）", true);
-        } else {
-          changed = true;
-          row[columns[i]] = node.branch ? { value: text, type: "object", branch: true } : makeCell(text);
-        }
+    const addRow = (tableName, parentName, parentNo, index, value) => {
+      const table = getTable(tableName, parentName);
+      const row = { no: table.rows.length + 1, parentNo, index, cells: Object.create(null) };
+      table.rows.push(row);
+      if (isNonEmptyContainer(value) && !Array.isArray(value)) {
+        for (const [k, v] of Object.entries(value)) setField(table, row, k, v);
+      } else {
+        setField(table, row, "値", value);
       }
-      previous = path.map(signatureOf);
-      return row;
-    });
-    return { name, columns, rows };
-  }
+    };
 
-  /** 保存・コピー用のプレーンテキストのツリーを作ります。 */
-  function buildTreeText(root) {
-    const lines = [];
-    const walk = (value, label, prefix, isLast, isRoot = false) => {
-      const connector = isRoot ? "" : (isLast ? "└─" : "├─");
-      if (!isContainer(value) || isEmptyContainer(value)) {
-        lines.push(`${prefix}${connector}${label ? `${label}：` : ""}${displayValue(value)}`);
+    const setField = (table, row, col, value) => {
+      if (isNonEmptyContainer(value) && !Array.isArray(value)) {
+        for (const [k, v] of Object.entries(value)) setField(table, row, `${col}.${k}`, v);
         return;
       }
-      lines.push(`${prefix}${connector}${label}`);
-      const entries = entriesOf(value);
-      const nextPrefix = prefix + (isRoot ? "" : (isLast ? "  " : "│ "));
-      entries.forEach(([k, v], i) => walk(v, k, nextPrefix, i === entries.length - 1));
+      addColumn(table, col);
+      if (Array.isArray(value) && value.some(isNonEmptyContainer)) {
+        const childName = table.name === ROOT_NAME ? col : `${table.name}.${col}`;
+        table.childNames.add(childName);
+        row.cells[col] = { childRef: childName, count: value.length, parentNo: row.no };
+        value.forEach((item, i) => addRow(childName, table.name, row.no, i + 1, item));
+        return;
+      }
+      row.cells[col] = value;
     };
-    if (isContainer(root)) {
-      const entries = entriesOf(root);
-      entries.forEach(([k, v], i) => walk(v, k, "", i === entries.length - 1));
+
+    if (Array.isArray(root)) {
+      getTable(ROOT_NAME, null);
+      root.forEach((item, i) => addRow(ROOT_NAME, null, null, i + 1, item));
     } else {
-      walk(root, "値", "", true, true);
+      addRow(ROOT_NAME, null, null, null, root);
     }
-    return lines.join("\n");
+    return [...tables.values()];
   }
 
   /* =========================================================
-     描画
+     表の描画
      ========================================================= */
   /** DOM APIのみを使い、検索語を強調して追加します。 */
-  function appendHighlightedText(parent, text, query) {
+  function appendHighlighted(parent, text, query) {
     const s = String(text);
     if (!query) { parent.append(s); return; }
     const lower = s.toLocaleLowerCase();
@@ -498,176 +484,444 @@
       parent.append(s.slice(start, index));
       const mark = document.createElement("mark");
       mark.className = "highlight";
-      mark.textContent = s.slice(index, index + query.length);
+      mark.textContent = s.slice(index, index + q.length);
       parent.append(mark);
-      start = index + query.length;
+      start = index + q.length;
     }
     parent.append(s.slice(start));
   }
 
-  function renderCell(cell) {
-    const td = document.createElement("td");
-    const wrap = document.createElement("div");
-    wrap.className = "cell";
-    const badge = document.createElement("span");
-    badge.className = `type-label type-${cell.type}`;
-    badge.textContent = cell.omitted ? "省略" : cell.type === "object" ? "階層" : typeLabel(cell.value);
-    const value = document.createElement("span");
-    value.className = `type-${cell.type}`;
-    appendHighlightedText(value, cell.omitted ? "…" : displayValue(cell.value), state.search);
-    if (cell.omitted) td.title = "直前の行と同じ親項目のため、表示を省略しています。元データの空値ではありません。";
-    wrap.append(badge, value);
-    td.append(wrap);
-    return td;
+  const currentTable = () => state.tables[state.activeTable];
+  const isChildTable = (table) => table.parent !== null;
+  /** 1行だけの表は「項目・値」の縦向きにします（親子の対応付けが必要な子表は除く）。 */
+  const isVertical = (table) => table.rows.length === 1 && !isChildTable(table);
+  /** 親表が複数行あり、親の行番号で対応付ける必要があるか（親が1行だけなら全行が同じ親なので不要） */
+  const needsParentLink = (table) => {
+    if (!isChildTable(table)) return false;
+    const parent = state.tables.find((t) => t.name === table.parent);
+    return !parent || parent.rows.length !== 1;
+  };
+
+  /** 表示用の列（メタ列＋データ列）の定義 */
+  function columnDefs(table) {
+    const defs = [{ key: "#no", label: META.no, meta: true, get: (r) => r.no }];
+    if (needsParentLink(table)) {
+      defs.push({ key: "#parent", label: META.parent, meta: true, get: (r) => r.parentNo });
+      defs.push({ key: "#index", label: META.index, meta: true, get: (r) => r.index });
+    }
+    for (const c of table.columns) defs.push({ key: c, label: c, meta: false, get: (r) => (c in r.cells ? r.cells[c] : MISSING) });
+    return defs;
   }
 
-  function filteredRows(table) {
-    if (!state.search) return table.rows;
-    const q = state.search.toLocaleLowerCase();
-    return table.rows.filter((row) => table.columns.some((c) =>
-      c.toLocaleLowerCase().includes(q) || displayValue(row[c]?.value ?? "").toLocaleLowerCase().includes(q)));
+  function compareValues(a, b) {
+    const rank = (v) => (v === MISSING || v === undefined ? 3 : v === null ? 2 : 0);
+    const ra = rank(a), rb = rank(b);
+    if (ra || rb) return ra - rb;
+    if (typeof a === "number" && typeof b === "number") return a - b;
+    return cellText(a).localeCompare(cellText(b), "ja", { numeric: true });
   }
 
-  function renderTable(table) {
-    const rows = filteredRows(table);
+  /** 絞り込み・並べ替え後の行 */
+  function visibleRows(table) {
+    const defs = columnDefs(table);
+    let rows = table.rows;
+    const pf = state.parentFilter;
+    if (pf && pf.table === table.name) rows = rows.filter((r) => r.parentNo === pf.parentNo);
+    if (state.search) {
+      const q = state.search.toLocaleLowerCase();
+      const headerHit = isVertical(table) ? false : defs.some((d) => d.label.toLocaleLowerCase().includes(q));
+      if (!headerHit) {
+        rows = rows.filter((r) => defs.some((d) => cellText(d.get(r)).toLocaleLowerCase().includes(q)
+          || (isVertical(table) && d.label.toLocaleLowerCase().includes(q))));
+      }
+    }
+    if (state.sort && !isVertical(table)) {
+      const def = defs.find((d) => d.key === state.sort.key);
+      if (def) {
+        const dir = state.sort.dir === "asc" ? 1 : -1;
+        rows = [...rows].sort((a, b) => {
+          const va = def.get(a), vb = def.get(b);
+          const missA = va === MISSING || va === null || va === undefined, missB = vb === MISSING || vb === null || vb === undefined;
+          if (missA !== missB) return missA ? 1 : -1; // 空欄は常に末尾
+          return compareValues(va, vb) * dir || a.no - b.no;
+        });
+      }
+    }
+    return rows;
+  }
+
+  function renderValueCell(td, v) {
+    if (v && v.childRef) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "child-link";
+      b.textContent = `${v.childRef}（${v.count}件）→`;
+      b.title = "子表のうち、この行に対応する行を表示します";
+      b.addEventListener("click", () => openChild(v.childRef, v.parentNo));
+      td.append(b);
+      return;
+    }
+    const cls = cellClass(v);
+    if (cls) td.className = cls;
+    if (typeof v === "number") td.classList.add("num");
+    if (v === MISSING) td.title = "この行にはこの項目がありません";
+    appendHighlighted(td, cellText(v), state.search);
+  }
+
+  function renderTable() {
+    const table = currentTable();
+    const rows = visibleRows(table);
+    const defs = columnDefs(table);
     const tableEl = document.createElement("table");
     tableEl.className = state.wrap ? "" : "nowrap";
     tableEl.style.setProperty("--cell-width", COLUMN_WIDTHS[state.width]);
-
+    const thead = document.createElement("thead");
     const headRow = document.createElement("tr");
-    const numberHead = document.createElement("th");
-    numberHead.textContent = "行";
-    numberHead.className = "row-number";
-    numberHead.scope = "col";
-    headRow.append(numberHead);
-    for (const c of table.columns) {
+    const tbody = document.createElement("tbody");
+
+    if (isVertical(table)) {
+      const row = rows[0];
+      ["項目", "値"].forEach((t) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = t; headRow.append(th); });
+      if (row) {
+        for (const d of defs) {
+          if (d.meta) continue;
+          const v = d.get(row);
+          if (state.search) {
+            const q = state.search.toLocaleLowerCase();
+            if (!d.label.toLocaleLowerCase().includes(q) && !cellText(v).toLocaleLowerCase().includes(q)) continue;
+          }
+          const tr = document.createElement("tr");
+          const th = document.createElement("td");
+          th.className = "kv-key";
+          appendHighlighted(th, d.label, state.search);
+          const td = document.createElement("td");
+          renderValueCell(td, v);
+          tr.append(th, td);
+          tbody.append(tr);
+        }
+      }
+      thead.append(headRow);
+      tableEl.append(thead, tbody);
+      ui.output.replaceChildren(tableEl);
+      ui.status.textContent = `${table.name}：${table.columns.length.toLocaleString()}項目（1行のため縦向きで表示）`;
+      return;
+    }
+
+    for (const d of defs) {
       const th = document.createElement("th");
       th.scope = "col";
-      appendHighlightedText(th, c, state.search);
-      if (state.width !== "auto") th.style.minWidth = COLUMN_WIDTHS[state.width];
+      if (d.meta) th.className = "col-meta";
+      if (!d.meta && state.width !== "auto") th.style.minWidth = "6rem";
+      const sorted = state.sort && state.sort.key === d.key ? state.sort.dir : null;
+      th.setAttribute("aria-sort", sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "sort-btn";
+      appendHighlighted(b, d.label, d.meta ? "" : state.search);
+      const mark = document.createElement("span");
+      mark.className = "sort-mark";
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = sorted === "asc" ? "▲" : sorted === "desc" ? "▼" : "";
+      b.append(mark);
+      b.addEventListener("click", () => cycleSort(d.key));
+      th.append(b);
       headRow.append(th);
     }
-    const thead = document.createElement("thead");
     thead.append(headRow);
 
-    const tbody = document.createElement("tbody");
-    rows.forEach((row, i) => {
+    const shown = rows.slice(0, state.limit);
+    const fragment = document.createDocumentFragment();
+    for (const r of shown) {
       const tr = document.createElement("tr");
-      const numberCell = document.createElement("td");
-      numberCell.textContent = String(i + 1);
-      numberCell.className = "row-number";
-      tr.append(numberCell);
-      table.columns.forEach((c) => tr.append(renderCell(row[c] ?? makeCell(""))));
-      tbody.append(tr);
-    });
-    tableEl.append(thead, tbody);
-    ui.output.replaceChildren(tableEl);
-    ui.status.textContent = `${table.name}：${rows.length.toLocaleString()}行 × ${table.columns.length.toLocaleString()}列${state.search ? "（検索で絞り込み中）" : ""}`;
-  }
-
-  /** 折り畳み可能なツリーをDOMで作ります。 */
-  function renderTree() {
-    const root = document.createElement("div");
-    root.className = `tree${state.wrap ? "" : " nowrap"}`;
-    const query = state.search.toLocaleLowerCase();
-
-    const build = (value, label, prefix, isLast) => {
-      const node = document.createElement("div");
-      const line = document.createElement("span");
-      line.className = "tree-line";
-      line.append(prefix + (isLast ? "└─" : "├─"));
-
-      if (isContainer(value) && !isEmptyContainer(value)) {
-        const toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.className = "tree-toggle";
-        toggle.textContent = "▼";
-        toggle.setAttribute("aria-expanded", "true");
-        toggle.setAttribute("aria-label", `${label}の子要素`);
-        const labelEl = document.createElement("span");
-        labelEl.className = "tree-label";
-        appendHighlightedText(labelEl, label, state.search);
-        line.append(toggle, labelEl);
-
-        const children = document.createElement("div");
-        children.className = "tree-children";
-        const entries = entriesOf(value);
-        entries.forEach(([k, v], i) => children.append(build(v, k, prefix + (isLast ? "  " : "│ "), i === entries.length - 1)));
-        toggle.addEventListener("click", () => {
-          const collapsed = children.classList.toggle("is-collapsed");
-          toggle.textContent = collapsed ? "▶" : "▼";
-          toggle.setAttribute("aria-expanded", String(!collapsed));
-        });
-        node.append(line, children);
-      } else {
-        const t = valueType(value);
-        const text = document.createElement("span");
-        text.className = `tree-${t === "string" && value === "" ? "empty" : t}`;
-        appendHighlightedText(text, `${label}：${displayValue(value)}`, state.search);
-        line.append(text);
-        node.append(line);
-        if (query && !`${label} ${displayValue(value)}`.toLocaleLowerCase().includes(query)) node.hidden = true;
+      for (const d of defs) {
+        const td = document.createElement("td");
+        if (d.meta) { td.className = "col-meta"; td.textContent = d.get(r) ?? ""; }
+        else renderValueCell(td, d.get(r));
+        tr.append(td);
       }
-      return node;
-    };
-
-    if (isContainer(state.source)) {
-      const entries = entriesOf(state.source);
-      entries.forEach(([k, v], i) => root.append(build(v, k, "", i === entries.length - 1)));
-    } else {
-      root.append(build(state.source, "値", "", true));
+      fragment.append(tr);
     }
-    ui.output.replaceChildren(root);
-    ui.status.textContent = `ツリー：${state.metrics.nodes.toLocaleString()}ノード、最大${state.metrics.maxDepth}階層`;
+    tbody.append(fragment);
+    tableEl.append(thead, tbody);
+
+    const nodes = [tableEl];
+    if (rows.length > shown.length) {
+      const more = document.createElement("div");
+      more.className = "more-rows";
+      const note = document.createElement("span");
+      note.textContent = `${shown.length.toLocaleString()} / ${rows.length.toLocaleString()}行を表示中`;
+      const next = document.createElement("button");
+      next.type = "button";
+      next.className = "btn btn--secondary btn--sm";
+      next.textContent = `さらに${Math.min(PAGE_SIZE, rows.length - shown.length).toLocaleString()}行表示`;
+      next.addEventListener("click", () => { state.limit += PAGE_SIZE; render(); });
+      const all = document.createElement("button");
+      all.type = "button";
+      all.className = "btn btn--tertiary btn--sm";
+      all.textContent = "すべて表示";
+      all.addEventListener("click", () => { state.limit = Infinity; render(); });
+      more.append(note, next, all);
+      nodes.push(more);
+    }
+    if (!rows.length) {
+      const p = document.createElement("div");
+      p.className = "placeholder";
+      p.textContent = state.search ? "検索に一致する行はありません。" : "この表には行がありません（空の配列です）。";
+      nodes.push(p);
+    }
+    ui.output.replaceChildren(...nodes);
+
+    const parts = [`${table.name}：${rows.length.toLocaleString()}行 × ${table.columns.length.toLocaleString()}列`];
+    if (rows.length !== table.rows.length) parts.push(`（全${table.rows.length.toLocaleString()}行から絞り込み）`);
+    if (isChildTable(table)) parts.push(`／親表：${table.parent}`);
+    ui.status.textContent = parts.join("");
   }
 
-  /** 現在のモードとビューから表示用の表を作ります。 */
-  function regenerateTables() {
-    if (state.source === null) return;
-    const roots = state.mode === "split" ? buildSplitRoots(state.source) : [{ name: "直積展開", data: state.source }];
-    state.tables = roots.map((item) => (state.view === "flat"
-      ? makeFlatTable(item.data, item.name)
-      : makeHierarchyTable(item.data, item.name, state.view === "hierCompact")));
-    state.activeTable = Math.min(state.activeTable, state.tables.length - 1);
+  function cycleSort(key) {
+    const s = state.sort;
+    if (!s || s.key !== key) state.sort = { key, dir: "asc" };
+    else if (s.dir === "asc") state.sort = { key, dir: "desc" };
+    else state.sort = null;
+    state.limit = PAGE_SIZE;
+    render();
+  }
+
+  function selectTable(index, parentFilter = null) {
+    state.activeTable = index;
+    state.sort = null;
+    state.limit = PAGE_SIZE;
+    state.parentFilter = parentFilter;
+    render();
+  }
+
+  function openChild(name, parentNo) {
+    const index = state.tables.findIndex((t) => t.name === name);
+    if (index < 0) return;
+    if (state.search) { state.search = ""; ui.search.value = ""; }
+    selectTable(index, { table: name, parentNo });
+    ui.output.focus();
   }
 
   function renderSubtabs() {
     ui.subtabs.replaceChildren();
-    if (state.view === "tree" || state.tables.length <= 1) return;
+    if (state.view !== "table" || state.tables.length <= 1) return;
     state.tables.forEach((table, i) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "btn btn--secondary btn--sm";
       b.setAttribute("aria-pressed", String(i === state.activeTable));
-      b.textContent = table.name;
-      b.addEventListener("click", () => { state.activeTable = i; render(); });
+      b.textContent = `${table.name}（${table.rows.length.toLocaleString()}行）`;
+      b.addEventListener("click", () => selectTable(i));
       ui.subtabs.append(b);
     });
   }
 
+  function renderFilterChip() {
+    const pf = state.parentFilter;
+    const table = currentTable();
+    ui.filterChip.replaceChildren();
+    if (state.view !== "table" || !pf || !table || pf.table !== table.name) { ui.filterChip.hidden = true; return; }
+    ui.filterChip.hidden = false;
+    const text = document.createElement("span");
+    text.textContent = `親表「${table.parent}」の${pf.parentNo}行目に対応する行だけを表示しています。`;
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "btn btn--tertiary btn--sm";
+    back.textContent = `親表「${table.parent}」に戻る`;
+    back.addEventListener("click", () => selectTable(state.tables.findIndex((t) => t.name === table.parent)));
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "btn btn--secondary btn--sm";
+    clear.textContent = "絞り込みを解除";
+    clear.addEventListener("click", () => { state.parentFilter = null; state.limit = PAGE_SIZE; render(); });
+    ui.filterChip.append(text, back, clear);
+  }
+
+  /* =========================================================
+     ツリーの描画（子要素は開いたときに作ります）
+     ========================================================= */
+  const IDENT = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
+  const childPath = (base, key, isIndex) => (isIndex ? `${base}[${key}]` : IDENT.test(key) ? `${base}.${key}` : `${base}[${JSON.stringify(key)}]`);
+  const childEntries = (value, path) => (Array.isArray(value)
+    ? value.map((v, i) => ({ key: i, value: v, path: childPath(path, i, true), isIndex: true }))
+    : Object.entries(value).map(([k, v]) => ({ key: k, value: v, path: childPath(path, k, false), isIndex: false })));
+  const summaryOf = (v) => (Array.isArray(v) ? `[${v.length.toLocaleString()}件]` : `{${Object.keys(v).length.toLocaleString()}項目}`);
+
+  /** 検索に一致したノードと、その祖先のパスを集めます。 */
+  function treeSearch(root, query) {
+    const q = query.toLocaleLowerCase();
+    const hits = new Set(), ancestors = new Set();
+    let count = 0, truncated = false;
+    const walk = (value, key, path) => {
+      if (truncated) return false;
+      let hit = key !== null && String(key).toLocaleLowerCase().includes(q);
+      if (!isNonEmptyContainer(value)) hit = hit || scalarText(isContainer(value) ? JSON.stringify(value) : value).toLocaleLowerCase().includes(q);
+      let below = false;
+      if (isNonEmptyContainer(value)) for (const c of childEntries(value, path)) if (walk(c.value, c.isIndex ? `[${c.key}]` : c.key, c.path)) below = true;
+      if (hit) { hits.add(path); if (++count >= TREE_MATCH_LIMIT) truncated = true; }
+      if (below) ancestors.add(path);
+      return hit || below;
+    };
+    walk(root, null, "$");
+    return { hits, ancestors, count, truncated };
+  }
+
+  function isOpen(path, depth, search) {
+    if (state.treeOverrides.has(path)) return state.treeOverrides.get(path);
+    if (search) return search.ancestors.has(path);
+    return depth < state.treeDepth;
+  }
+
+  function buildTreeNode(value, key, isIndex, path, depth, search) {
+    const li = document.createElement("li");
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "tree-row";
+    row.dataset.path = path;
+    if (state.treeSelected === path) row.setAttribute("aria-current", "true");
+    const caret = document.createElement("span");
+    caret.className = "tree-caret";
+    caret.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    text.className = "tree-text";
+    const q = search ? state.search : "";
+    if (key !== null) {
+      const k = document.createElement("span");
+      k.className = "tree-key";
+      appendHighlighted(k, isIndex ? `[${key}]` : key, q);
+      text.append(k, isNonEmptyContainer(value) ? " " : "：");
+    }
+    row.append(caret, text);
+    li.append(row);
+
+    if (isNonEmptyContainer(value)) {
+      const sum = document.createElement("span");
+      sum.className = "tree-summary";
+      sum.textContent = summaryOf(value);
+      text.append(sum);
+      let open = isOpen(path, depth, search);
+      let ul = null;
+      const sync = () => {
+        caret.textContent = open ? "▼" : "▶";
+        row.setAttribute("aria-expanded", String(open));
+        if (open && !ul) {
+          ul = document.createElement("ul");
+          // 一致した子孫がある場合はそれだけを表示し、項目自体が一致した場合は子をすべて表示します。
+          const filter = search && search.ancestors.has(path);
+          for (const c of childEntries(value, path)) {
+            if (filter && !search.hits.has(c.path) && !search.ancestors.has(c.path)) continue;
+            ul.append(buildTreeNode(c.value, c.key, c.isIndex, c.path, depth + 1, search));
+          }
+          li.append(ul);
+        }
+        if (ul) ul.hidden = !open;
+      };
+      sync();
+      row.addEventListener("click", () => {
+        open = !open;
+        state.treeOverrides.set(path, open);
+        sync();
+        selectTreeNode(row, path, value);
+      });
+    } else {
+      const v = document.createElement("span");
+      v.className = cellClass(value);
+      appendHighlighted(v, isContainer(value) ? (Array.isArray(value) ? "[]" : "{}") : scalarText(value), q);
+      text.append(v);
+      row.addEventListener("click", () => selectTreeNode(row, path, value));
+    }
+    return li;
+  }
+
+  function selectTreeNode(row, path, value) {
+    ui.output.querySelectorAll('.tree-row[aria-current="true"]').forEach((r) => r.removeAttribute("aria-current"));
+    row.setAttribute("aria-current", "true");
+    state.treeSelected = path;
+    state.treeSelectedValue = value;
+    renderPathBar();
+  }
+
+  function renderPathBar() {
+    ui.pathBar.replaceChildren();
+    if (state.view !== "tree" || !state.treeSelected) { ui.pathBar.hidden = true; return; }
+    ui.pathBar.hidden = false;
+    const label = document.createElement("span");
+    label.textContent = "選択中：";
+    const code = document.createElement("code");
+    code.textContent = state.treeSelected;
+    const copyPath = document.createElement("button");
+    copyPath.type = "button";
+    copyPath.className = "btn btn--secondary btn--sm";
+    copyPath.textContent = "パスをコピー";
+    copyPath.addEventListener("click", () => copyText(state.treeSelected));
+    const copyValue = document.createElement("button");
+    copyValue.type = "button";
+    copyValue.className = "btn btn--tertiary btn--sm";
+    copyValue.textContent = "値をJSONでコピー";
+    copyValue.addEventListener("click", () => copyText(JSON.stringify(state.treeSelectedValue, null, 2)));
+    ui.pathBar.append(label, code, copyPath, copyValue);
+  }
+
+  function renderTree() {
+    const search = state.search ? treeSearch(state.source, state.search) : null;
+    const ul = document.createElement("ul");
+    ul.className = `tree${state.wrap ? "" : " nowrap"}`;
+    ul.setAttribute("aria-label", "JSONのツリー");
+    if (!search || search.hits.size || search.ancestors.size) ul.append(buildTreeNode(state.source, null, false, "$", 0, search));
+    const nodes = [ul];
+    if (search && !search.count) {
+      const p = document.createElement("div");
+      p.className = "placeholder";
+      p.textContent = "検索に一致する項目はありません。";
+      nodes.push(p);
+    }
+    ui.output.replaceChildren(...nodes);
+    const m = state.metrics;
+    ui.status.textContent = search
+      ? `${search.count.toLocaleString()}件が一致${search.truncated ? `（${TREE_MATCH_LIMIT.toLocaleString()}件で打ち切り）` : ""}`
+      : `${m.nodes.toLocaleString()}ノード、最大${m.maxDepth}階層。行を押すと開閉し、パスを確認できます。`;
+    renderPathBar();
+  }
+
+  /* =========================================================
+     全体の描画
+     ========================================================= */
   function render() {
-    if (state.source === null) return;
+    document.querySelectorAll("[data-for]").forEach((g) => { g.hidden = g.dataset.for !== state.view; });
+    ui.legend.hidden = state.view !== "table";
+    if (state.source === undefined) return;
     if (state.view === "tree") {
       ui.subtabs.replaceChildren();
+      ui.filterChip.hidden = true;
       ui.downloadAll.hidden = true;
       renderTree();
       return;
     }
-    regenerateTables();
+    ui.pathBar.hidden = true;
     renderSubtabs();
+    renderFilterChip();
     ui.downloadAll.hidden = state.tables.length <= 1;
-    renderTable(state.tables[state.activeTable]);
+    renderTable();
+  }
+
+  function measure(root) {
+    let nodes = 0, maxDepth = 0;
+    const stack = [[root, 0]];
+    while (stack.length) {
+      const [v, d] = stack.pop();
+      nodes++;
+      if (d > maxDepth) maxDepth = d;
+      if (isContainer(v)) for (const c of Object.values(v)) stack.push([c, d + 1]);
+    }
+    return { nodes, maxDepth };
   }
 
   /* =========================================================
      解析の実行
      ========================================================= */
-  /** 解析します。大規模データの場合は警告し、利用者が選べば続行します。 */
-  function parseInput() {
-    clearMessage();
+  function parseInput({ quiet = false } = {}) {
     const text = ui.input.value.trim();
-    if (!text) { showMessage("JSONを入力してください。", "error"); return; }
-
+    if (!text) { if (!quiet) showMessage("JSONを入力してください。", "error"); return; }
     let parsed;
     try {
       parsed = JSON.parse(text);
@@ -675,62 +929,65 @@
       showMessage(explainParseError(error, text), "error");
       return;
     }
-
-    const bytes = new Blob([text]).size;
-    const metrics = inspectJson(parsed);
-    let previewRows = 0;
+    let tables;
     try {
-      previewRows = flattenValue(parsed).length;
+      tables = buildTables(parsed);
     } catch (error) {
       showMessage(`表の生成中にエラーが発生しました：${error.message}`, "error");
       return;
     }
-    const warnings = [];
-    if (bytes > 5 * 1024 * 1024) warnings.push(`入力サイズが5MBを超えています（${(bytes / 1024 / 1024).toFixed(1)}MB）。`);
-    if (previewRows > 10000) warnings.push(`展開表が10,000行を超える見込みです（${previewRows.toLocaleString()}行）。`);
-    if (metrics.maxDepth > 50) warnings.push(`階層が50を超えています（${metrics.maxDepth}階層）。`);
-    if (warnings.length && !confirm(`${warnings.join("\n")}\n\n処理を続行しますか？`)) {
-      showMessage("処理を中止しました。", "warning");
-      return;
-    }
-
-    Object.assign(state, { source: parsed, metrics, activeTable: 0 });
-    setupProductWarning(metrics);
-    render();
-    showMessage(`解析しました。${metrics.nodes.toLocaleString()}ノード、最大${metrics.maxDepth}階層です。`, "success");
-  }
-
-  /** 独立した複数配列がある場合に、展開方法の選択欄を表示します。 */
-  function setupProductWarning(metrics) {
-    ui.product.replaceChildren();
-    if (!metrics.productPoints.length) { ui.product.hidden = true; return; }
-    ui.product.hidden = false;
-    const label = document.createElement("label");
-    label.htmlFor = "productMode";
-    label.textContent = `独立した複数の配列が見つかりました。直積展開では最大 ${metrics.productPoints[0].count.toLocaleString()} 組になる箇所があります。表示方法：`;
-    const select = document.createElement("select");
-    select.id = "productMode";
-    select.className = "select";
-    [["split", "配列ごとに別表（推奨）"], ["product", "直積として1表に展開"]].forEach(([v, t]) => {
-      select.append(new Option(t, v, false, state.mode === v));
+    const metrics = measure(parsed);
+    Object.assign(state, {
+      source: parsed, metrics, tables, activeTable: 0, sort: null, limit: PAGE_SIZE, parentFilter: null,
+      treeOverrides: new Map(), treeSelected: null
     });
-    select.addEventListener("change", () => { state.mode = select.value; state.activeTable = 0; render(); });
-    ui.product.append(label, select);
+    // ルートが1行だけのオブジェクトなら、ルート直下の子表のうち行数が最も多いものを最初に表示します
+    // （例：{"meta":…, "items":[…]} の items）。
+    if (tables.length > 1 && !Array.isArray(parsed)) {
+      let main = 0;
+      tables.forEach((t, i) => { if (t.parent === ROOT_NAME && t.rows.length > 1 && t.rows.length > (main ? tables[main].rows.length : 0)) main = i; });
+      state.activeTable = main;
+    }
+    render();
+    const summary = tables.length > 1 ? `表は${tables.length}個（ルート＋子表${tables.length - 1}個）に分かれています。` : "";
+    showMessage(`解析しました。${metrics.nodes.toLocaleString()}ノード、最大${metrics.maxDepth}階層です。${summary}`, "success");
   }
 
   /* =========================================================
      コピー・保存
      ========================================================= */
-  /** 表をCSV/TSV用の2次元配列にします。省略セルは見た目どおり「…」とします。 */
-  const tableMatrix = (table) => [
-    table.columns,
-    ...table.rows.map((row) => table.columns.map((c) => (row[c]?.omitted ? "…" : displayValue(row[c]?.value ?? ""))))
-  ];
+  /** 表を2次元配列にします。並べ替え・絞り込みを反映し、行数制限は無視します。 */
+  function tableMatrix(table, useView) {
+    const defs = columnDefs(table);
+    const rows = useView ? visibleRows(table) : table.rows;
+    if (isVertical(table)) {
+      const row = table.rows[0];
+      return [["項目", "値"], ...defs.filter((d) => !d.meta).map((d) => [d.label, exportText(d.get(row))])];
+    }
+    return [defs.map((d) => d.label), ...rows.map((r) => defs.map((d) => (d.meta ? String(d.get(r) ?? "") : exportText(d.get(r)))))];
+  }
   const escapeCsv = (value) => { const s = String(value); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const matrixToCsv = (matrix) => matrix.map((row) => row.map(escapeCsv).join(",")).join("\r\n");
-  const matrixToTsv = (matrix) => matrix.map((row) => row.map((v) => String(v).replace(/\t/g, "    ")).join("\t")).join("\r\n");
-  const safeName = (name) => String(name).replace(/[\\/:*?"<>|]/g, "_").slice(0, 40) || "table";
-  const currentTable = () => state.tables[state.activeTable];
+  const matrixToCsv = (m) => m.map((row) => row.map(escapeCsv).join(",")).join("\r\n");
+  const escapeTsv = (value) => { const s = String(value).replace(/\t/g, "    "); return /["\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const matrixToTsv = (m) => m.map((row) => row.map(escapeTsv).join("\t")).join("\r\n");
+  const safeName = (name) => String(name).replace(/[\\/:*?"<>|]/g, "_").slice(0, 60) || "table";
+
+  /** インデント付きのテキストのツリー */
+  function buildTreeText(root) {
+    const lines = [];
+    const walk = (value, label, indent) => {
+      const head = label === null ? "" : `${label}`;
+      if (isNonEmptyContainer(value)) {
+        lines.push(`${indent}${head}${head ? " " : ""}${summaryOf(value)}`);
+        for (const c of childEntries(value, "")) walk(c.value, c.isIndex ? `[${c.key}]` : c.key, `${indent}  `);
+      } else {
+        const v = isContainer(value) ? (Array.isArray(value) ? "[]" : "{}") : scalarText(value);
+        lines.push(`${indent}${head ? `${head}：` : ""}${v}`);
+      }
+    };
+    walk(root, null, "");
+    return lines.join("\n");
+  }
 
   function timestamp() {
     const d = new Date();
@@ -739,7 +996,7 @@
   }
 
   function downloadText(content, filename, type, bom = false) {
-    const blob = new Blob([bom ? "﻿" : "", content], { type });
+    const blob = new Blob([bom ? "\uFEFF" : "", content], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -750,7 +1007,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const downloadTableCsv = (table) => downloadText(matrixToCsv(tableMatrix(table)), `${safeName(VIEW_NAMES[state.view])}_${safeName(table.name)}_${timestamp()}.csv`, "text/csv;charset=utf-8", true);
+  const downloadTableCsv = (table, useView) => downloadText(matrixToCsv(tableMatrix(table, useView)), `${safeName(table.name)}_${timestamp()}.csv`, "text/csv;charset=utf-8", true);
 
   async function copyText(text) {
     try {
@@ -775,23 +1032,15 @@
   }
 
   function requireSource() {
-    if (state.source !== null) return true;
+    if (state.source !== undefined) return true;
     showMessage("先にJSONを解析してください。", "error");
     return false;
   }
 
-  function downloadCurrent() {
-    if (!requireSource()) return;
-    if (state.view === "tree") downloadText(buildTreeText(state.source), `ツリー_${timestamp()}.txt`, "text/plain;charset=utf-8");
-    else downloadTableCsv(currentTable());
-    showMessage("ファイルを保存しました。", "success");
-  }
-
-  function downloadAll() {
-    if (state.view === "tree" || !state.tables.length) return;
-    // 連続ダウンロードがブロックされにくいよう、間隔を空けて保存します。
-    state.tables.forEach((table, i) => setTimeout(() => downloadTableCsv(table), i * 250));
-    showMessage(`${state.tables.length}個のCSVの保存を開始しました。ブラウザが複数ダウンロードの許可を求める場合があります。`, "success");
+  function updateActionLabels() {
+    const tree = state.view === "tree";
+    ui.copy.textContent = tree ? "テキストでコピー" : "表をコピー（Excel貼り付け用）";
+    ui.download.textContent = tree ? "テキストで保存" : "表をCSV保存";
   }
 
   /* =========================================================
@@ -805,7 +1054,8 @@
     }
     try {
       ui.input.value = await file.text();
-      showMessage(`${file.name} を読み込みました。「JSONを解析」を押してください。`, "success");
+      clearMessage();
+      parseInput();
     } catch (error) {
       showMessage(`ファイルを読み込めませんでした。\n${error.message}`, "error");
     }
@@ -814,14 +1064,15 @@
   function clearAll() {
     ui.input.value = "";
     ui.file.value = "";
-    Object.assign(state, { source: null, tables: [], metrics: null });
+    Object.assign(state, { source: undefined, tables: [], metrics: null, parentFilter: null, treeSelected: null });
     const placeholder = document.createElement("div");
     placeholder.className = "placeholder";
-    placeholder.textContent = PLACEHOLDER_TEXT;
+    placeholder.textContent = "解析結果がここに表示されます。";
     ui.output.replaceChildren(placeholder);
-    ui.status.textContent = INITIAL_STATUS;
+    ui.status.textContent = "JSONを入力してください。";
     ui.subtabs.replaceChildren();
-    ui.product.hidden = true;
+    ui.filterChip.hidden = true;
+    ui.pathBar.hidden = true;
     ui.downloadAll.hidden = true;
     clearMessage();
   }
@@ -834,17 +1085,23 @@
       t.tabIndex = selected ? 0 : -1;
     });
     ui.output.setAttribute("aria-labelledby", tab.id);
+    updateActionLabels();
     render();
   }
 
   el("selectFileButton").addEventListener("click", () => ui.file.click());
-  el("parseButton").addEventListener("click", parseInput);
+  el("parseButton").addEventListener("click", () => parseInput());
   el("clearButton").addEventListener("click", clearAll);
   el("sampleButton").addEventListener("click", () => {
     ui.input.value = JSON.stringify(SAMPLE, null, 2);
-    showMessage("サンプルを入力しました。「JSONを解析」を押してください。", "success");
+    parseInput();
   });
   ui.file.addEventListener("change", () => readFile(ui.file.files[0]));
+  // 貼り付け直後は自動で解析します。
+  ui.input.addEventListener("paste", () => setTimeout(() => parseInput({ quiet: true }), 0));
+  ui.input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); parseInput(); }
+  });
 
   const drop = el("dropZone");
   ["dragenter", "dragover"].forEach((type) => drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add("is-dragover"); }));
@@ -864,19 +1121,47 @@
     });
   });
 
-  ui.search.addEventListener("input", () => { state.search = ui.search.value; render(); });
+  let searchTimer = 0;
+  ui.search.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.search = ui.search.value.trim();
+      state.limit = PAGE_SIZE;
+      state.treeOverrides = new Map();
+      render();
+    }, 200);
+  });
   ui.wrap.addEventListener("click", () => {
     state.wrap = !state.wrap;
     ui.wrap.setAttribute("aria-pressed", String(state.wrap));
     render();
   });
   ui.width.addEventListener("change", () => { state.width = ui.width.value; render(); });
-  el("copyButton").addEventListener("click", () => {
-    if (!requireSource()) return;
-    copyText(state.view === "tree" ? buildTreeText(state.source) : matrixToTsv(tableMatrix(currentTable())));
+  ui.join.addEventListener("change", () => { state.join = ui.join.value; render(); });
+  ui.depth.addEventListener("change", () => {
+    state.treeDepth = ui.depth.value === "all" ? Infinity : Number(ui.depth.value);
+    state.treeOverrides = new Map();
+    render();
   });
-  el("downloadButton").addEventListener("click", downloadCurrent);
-  ui.downloadAll.addEventListener("click", downloadAll);
+  ui.copy.addEventListener("click", () => {
+    if (!requireSource()) return;
+    copyText(state.view === "tree" ? buildTreeText(state.source) : matrixToTsv(tableMatrix(currentTable(), true)));
+  });
+  ui.download.addEventListener("click", () => {
+    if (!requireSource()) return;
+    if (state.view === "tree") downloadText(buildTreeText(state.source), `ツリー_${timestamp()}.txt`, "text/plain;charset=utf-8");
+    else downloadTableCsv(currentTable(), true);
+    showMessage("ファイルを保存しました。表の並べ替え・絞り込みは保存内容に反映されます。", "success");
+  });
+  ui.downloadAll.addEventListener("click", () => {
+    if (state.view === "tree" || !state.tables.length) return;
+    // 連続ダウンロードがブロックされにくいよう、間隔を空けて保存します。
+    state.tables.forEach((table, i) => setTimeout(() => downloadTableCsv(table, false), i * 250));
+    showMessage(`${state.tables.length}個のCSVの保存を開始しました（絞り込みなしの全行）。ブラウザが複数ダウンロードの許可を求める場合があります。`, "success");
+  });
+
+  updateActionLabels();
+  render();
 })();
 </script>
 </body>
